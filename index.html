@@ -13,6 +13,7 @@
     .meta { margin-top:4px; font-size:13px; color:var(--muted); }
     .notice { margin-top:6px; font-size:12px; color:#3f3f46; background:#f4f4f5; padding:6px 10px; border-radius:8px; display:none; }
     .refresh-btn { border:1px solid #d4d4d8; background:#fff; color:var(--text); border-radius:10px; padding:8px 12px; font-size:13px; white-space:nowrap; cursor:pointer; }
+    .refresh-btn:disabled { opacity:0.6; cursor:default; }
     .refresh-btn:active { transform:scale(0.98); }
     .tabs { display:flex; gap:8px; overflow-x:auto; padding:10px 16px; background:#fff; border-bottom:1px solid var(--border); }
     .tab { border:1px solid #d4d4d8; background:#fff; color:var(--text); border-radius:999px; padding:7px 14px; font-size:14px; white-space:nowrap; cursor:pointer; }
@@ -47,7 +48,6 @@
     const SUPABASE_ANON_KEY = "sb_publishable_Q9Yk_ImB_LAGOyNQ1HH_6Q_pF6c7d6a";
     const headers = { apikey: SUPABASE_ANON_KEY };
 
-    // Supabase 연결이 안 될 때 임시로 보여줄 기본 데이터
     const FALLBACK_STORE = {
       store_name: "히카리",
       hours: "임시 메뉴판 표시 중 (서버 연결 대기)",
@@ -55,9 +55,9 @@
     };
     const FALLBACK_CATEGORIES = ["대표", "식사", "음료"];
     const FALLBACK_MENUS = [
-      { id: 1, category: "대표", name: "기본 메뉴 1", description: "임시 등록 메뉴입니다.", price: 8000, is_sold_out: false, image_url: "" },
-      { id: 2, category: "식사", name: "기본 메뉴 2", description: "임시 등록 메뉴입니다.", price: 9500, is_sold_out: false, image_url: "" },
-      { id: 3, category: "음료", name: "아메리카노", description: "임시 등록 메뉴입니다.", price: 4500, is_sold_out: false, image_url: "" }
+      { id: 1, category: "대표", name: "기본 메뉴 1", description: "임시 등록 메뉴입니다.", price: 8000, sort_order: 10, is_sold_out: false, image_url: "" },
+      { id: 2, category: "식사", name: "기본 메뉴 2", description: "임시 등록 메뉴입니다.", price: 9500, sort_order: 20, is_sold_out: false, image_url: "" },
+      { id: 3, category: "음료", name: "아메리카노", description: "임시 등록 메뉴입니다.", price: 4500, sort_order: 30, is_sold_out: false, image_url: "" }
     ];
 
     const params = new URLSearchParams(location.search);
@@ -65,7 +65,9 @@
 
     let allMenus = [];
     let orderedCategories = [];
-    let selectedCategory = "전체";
+    let selectedCategory = "";
+    let isLoadingData = false;
+    let lastStoreMeta = "";
 
     const fmt = new Intl.NumberFormat("ko-KR");
 
@@ -87,11 +89,12 @@
       return res.json();
     }
 
-    function applyStoreHeader(store) {
+    function applyStoreHeader(store, suffix = "") {
       const title = `${store.store_name || "매장"} 메뉴판`;
       document.title = title;
       document.getElementById("storeName").textContent = title;
-      document.getElementById("storeHours").textContent = store.hours || "";
+      lastStoreMeta = store.hours || "";
+      document.getElementById("storeHours").textContent = suffix ? `${lastStoreMeta} · ${suffix}` : lastStoreMeta;
       const noticeEl = document.getElementById("storeNotice");
       if (store.notice) {
         noticeEl.textContent = store.notice;
@@ -101,24 +104,46 @@
       }
     }
 
-    function applyMenus(order, menus) {
-      allMenus = Array.isArray(menus) ? menus : [];
-      const menuCats = [...new Set(allMenus.map(m => (m.category || "").trim()).filter(Boolean))];
-      orderedCategories = [
-        ...order.filter(c => menuCats.includes(c)),
-        ...menuCats.filter(c => !order.includes(c))
-      ];
+    function sanitizeCategories(list) {
+      if (!Array.isArray(list)) return [];
+      return [...new Set(list.map(c => String(c ?? "").trim()).filter(c => c && c !== "전체"))];
+    }
 
-      if (selectedCategory !== "전체" && !orderedCategories.includes(selectedCategory)) {
-        selectedCategory = "전체";
+    function applyMenus(order, menus, hasDbCategories) {
+      const cleanOrder = sanitizeCategories(order);
+      const rawMenus = Array.isArray(menus) ? menus : [];
+
+      const menuCats = [...new Set(rawMenus.map(m => String(m.category ?? "").trim()).filter(c => c && c !== "전체"))];
+      orderedCategories = hasDbCategories
+        ? cleanOrder
+        : [...cleanOrder.filter(c => menuCats.includes(c)), ...menuCats.filter(c => !cleanOrder.includes(c))];
+
+      const rank = new Map(orderedCategories.map((cat, idx) => [cat, idx]));
+      allMenus = [...rawMenus].sort((a, b) => {
+        const catA = String(a.category ?? "").trim();
+        const catB = String(b.category ?? "").trim();
+        const rankA = rank.has(catA) ? rank.get(catA) : Number.MAX_SAFE_INTEGER;
+        const rankB = rank.has(catB) ? rank.get(catB) : Number.MAX_SAFE_INTEGER;
+        if (rankA !== rankB) return rankA - rankB;
+
+        const orderA = Number(a.sort_order ?? 0);
+        const orderB = Number(b.sort_order ?? 0);
+        if (orderA !== orderB) return orderA - orderB;
+
+        return String(a.name ?? "").localeCompare(String(b.name ?? ""), "ko");
+      });
+
+      if (!orderedCategories.includes(selectedCategory)) {
+        selectedCategory = orderedCategories[0] || "";
       }
 
-      renderTabs(["전체", ...orderedCategories]);
+      renderTabs(orderedCategories);
       renderMenus();
     }
 
-    async function loadData() {
+    async function loadData(showUpdatedBadge = false) {
       const encodedStore = encodeURIComponent(storeId);
+      const nowLabel = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       try {
         const [stores, cats, menus] = await Promise.all([
           fetchJson(`${SUPABASE_URL}/rest/v1/store_settings?id=eq.${encodedStore}&select=*`),
@@ -127,17 +152,34 @@
         ]);
 
         const store = stores[0] || FALLBACK_STORE;
-        applyStoreHeader(store);
+        applyStoreHeader(store, showUpdatedBadge ? `${nowLabel} 갱신됨` : "");
 
-        const order = Array.isArray(cats[0]?.categories) ? cats[0].categories : FALLBACK_CATEGORIES;
-        const rows = Array.isArray(menus) && menus.length ? menus : FALLBACK_MENUS;
-        applyMenus(order, rows);
+        const catRow = cats[0];
+        const hasDbCategories = Array.isArray(catRow?.categories);
+        const order = hasDbCategories ? catRow.categories : FALLBACK_CATEGORIES;
+        const rows = Array.isArray(menus) ? menus : [];
+        applyMenus(order, rows, hasDbCategories);
       } catch (err) {
         applyStoreHeader({
           ...FALLBACK_STORE,
           hours: `임시 메뉴판 표시 중 (${err.message})`
         });
-        applyMenus(FALLBACK_CATEGORIES, FALLBACK_MENUS);
+        applyMenus(FALLBACK_CATEGORIES, FALLBACK_MENUS, false);
+      }
+    }
+
+    async function loadDataSafe(showUpdatedBadge = false) {
+      if (isLoadingData) return;
+      const btn = document.getElementById("refreshBtn");
+      isLoadingData = true;
+      btn.disabled = true;
+      btn.textContent = "갱신 중...";
+      try {
+        await loadData(showUpdatedBadge);
+      } finally {
+        isLoadingData = false;
+        btn.disabled = false;
+        btn.textContent = "새로고침";
       }
     }
 
@@ -160,9 +202,9 @@
 
     function renderMenus() {
       const grid = document.getElementById("grid");
-      const items = selectedCategory === "전체"
-        ? allMenus
-        : allMenus.filter(m => m.category === selectedCategory);
+      const items = selectedCategory
+        ? allMenus.filter(m => String(m.category ?? "").trim() === selectedCategory)
+        : allMenus;
 
       if (!items.length) {
         grid.innerHTML = `<div class="empty">표시할 메뉴가 없습니다.</div>`;
@@ -192,11 +234,17 @@
     }
 
     document.getElementById("refreshBtn").addEventListener("click", () => {
-      document.getElementById("storeHours").textContent = "새로고침 중...";
-      loadData();
+      loadDataSafe(true);
     });
 
-    loadData();
+    // QR/바코드로 진입할 때 1회 조회 + 백그라운드에서 돌아올 때만 갱신
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        loadDataSafe(true);
+      }
+    });
+
+    loadDataSafe(false);
   </script>
 </body>
 </html>
