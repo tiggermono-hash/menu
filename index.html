@@ -26,18 +26,24 @@
     .tab { border:1px solid #d4d4d8; background:#fff; color:var(--text); border-radius:999px; padding:7px 14px; font-size:14px; white-space:nowrap; cursor:pointer; }
     .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; padding:16px; max-width:1040px; margin:0 auto; }
+    .grid.list-mode { display:flex; flex-direction:column; gap:10px; max-width:860px; }
     .card { background:var(--card); border-radius:14px; overflow:hidden; border:1px solid var(--border); display:flex; flex-direction:column; }
+    .grid.list-mode .card { flex-direction:row; align-items:stretch; }
     .card.inactive { opacity:.65; border-style:dashed; }
     .thumb-wrap { position:relative; aspect-ratio:1/1; background:#e4e4e7; }
+    .grid.list-mode .thumb-wrap { width:104px; min-width:104px; height:104px; aspect-ratio:auto; border-radius:10px; margin:10px 0 10px 10px; overflow:hidden; }
     .thumb { width:100%; height:100%; object-fit:cover; display:block; }
     .soldout { position:absolute; inset:0; background:rgba(0,0,0,.62); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; }
+    .grid.list-mode .soldout { font-size:14px; }
     .badge-hidden { position:absolute; top:8px; right:8px; background:rgba(24,24,27,.86); color:#fff; font-size:11px; padding:3px 7px; border-radius:6px; }
     .body { padding:10px 12px; display:flex; flex-direction:column; gap:4px; flex:1; }
+    .grid.list-mode .body { justify-content:center; }
     .cat { font-size:11px; color:var(--muted); }
     .name { font-size:15px; font-weight:700; }
     .desc { font-size:12px; color:var(--muted); line-height:1.35; }
     .price { margin-top:auto; padding-top:6px; font-size:14px; font-weight:700; }
     .admin-actions { display:flex; gap:6px; flex-wrap:wrap; padding:8px 12px 12px; border-top:1px solid var(--border); background:#fafafa; }
+    .grid.list-mode .admin-actions { flex-direction:column; justify-content:center; border-top:none; border-left:1px solid var(--border); padding:10px; }
     .empty { grid-column:1/-1; text-align:center; padding:40px 16px; color:var(--muted); font-size:14px; }
     .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:50; display:none; align-items:center; justify-content:center; padding:16px; }
     .modal-backdrop.open { display:flex; }
@@ -63,6 +69,7 @@
       <div class="notice" id="storeNotice"></div>
     </div>
     <div class="header-actions">
+      <button class="btn" id="layoutToggleBtn" type="button">리스트 보기</button>
       <button class="btn" id="refreshBtn" type="button">새로고침</button>
       <button class="btn primary" id="adminToggleBtn" type="button">관리자</button>
     </div>
@@ -230,6 +237,8 @@
 
     const params = new URLSearchParams(location.search);
     const storeId = (params.get("store") || "default").trim() || "default";
+    const isGuestParam = (params.get("view") || "").toLowerCase() === "guest";
+    const initialListMode = (params.get("layout") || "").toLowerCase() === "list" || isGuestParam;
     const pinStorageKey = `emenu_admin_pin_${storeId}`;
 
     function getAdminPin() {
@@ -247,6 +256,7 @@
     }
 
     let isAdmin = false;
+    let isListMode = initialListMode;
     let currentStore = { ...FALLBACK_STORE, id: storeId };
     let allMenus = [];
     let orderedCategories = [];
@@ -258,6 +268,13 @@
     let catRenames = {};
 
     const fmt = new Intl.NumberFormat("ko-KR");
+
+    function applyLayoutMode() {
+      const grid = document.getElementById("grid");
+      const btn = document.getElementById("layoutToggleBtn");
+      grid.classList.toggle("list-mode", isListMode);
+      btn.textContent = isListMode ? "그리드 보기" : "리스트 보기";
+    }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -355,21 +372,22 @@
 
     async function loadData(showUpdatedBadge = false) {
       const encodedStore = encodeURIComponent(storeId);
-      const menuFilter = isAdmin ? "" : "is_active=eq.true&";
+      const menuActiveFilter = isAdmin ? "" : "&is_active=eq.true";
       const nowLabel = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       try {
-        const [stores, cats, menus] = await Promise.all([
+        const [stores, catsByStore, catsById, menus] = await Promise.all([
           fetchJson(`${SUPABASE_URL}/rest/v1/store_settings?id=eq.${encodedStore}&select=*`, { headers: readHeaders() }),
-          fetchJson(`${SUPABASE_URL}/rest/v1/category_settings?id=eq.${encodedStore}&select=*`, { headers: readHeaders() }),
-          fetchJson(`${SUPABASE_URL}/rest/v1/menus?${menuFilter}order=sort_order.asc,name.asc`, { headers: readHeaders() })
+          fetchJson(`${SUPABASE_URL}/rest/v1/category_settings?store_id=eq.${encodedStore}&select=*`, { headers: readHeaders() }).catch(() => []),
+          fetchJson(`${SUPABASE_URL}/rest/v1/category_settings?id=eq.${encodedStore}&select=*`, { headers: readHeaders() }).catch(() => []),
+          fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodedStore}${menuActiveFilter}&order=sort_order.asc,name.asc`, { headers: readHeaders() })
         ]);
 
         const store = stores?.[0] || FALLBACK_STORE;
         applyStoreHeader(store, showUpdatedBadge ? `${nowLabel} 갱신됨` : "");
 
-        const catRow = cats?.[0];
+        const catRow = catsByStore?.[0] || catsById?.[0];
         const hasDbCategories = Array.isArray(catRow?.categories);
-        const order = hasDbCategories ? catRow.categories : FALLBACK_CATEGORIES;
+        const order = hasDbCategories ? catRow.categories : (storeId === "default" ? FALLBACK_CATEGORIES : []);
         const rows = Array.isArray(menus) ? menus : [];
         applyMenus(order, rows, hasDbCategories);
       } catch (err) {
@@ -414,6 +432,7 @@
     }
 
     function renderMenus() {
+      applyLayoutMode();
       const grid = document.getElementById("grid");
       const items = selectedCategory
         ? allMenus.filter(m => String(m.category ?? "").trim() === selectedCategory)
@@ -538,7 +557,7 @@
     document.getElementById("menuCancelBtn").addEventListener("click", () => menuModal.classList.remove("open"));
 
     async function uploadMenuPhoto(menuId, file) {
-      const path = `${encodeURIComponent(menuId)}.jpg`;
+      const path = `${encodeURIComponent(storeId)}/${encodeURIComponent(menuId)}.jpg`;
       const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${path}`, {
         method: "PUT",
         headers: {
@@ -573,6 +592,7 @@
 
         const payload = {
           id,
+          store_id: storeId,
           category: document.getElementById("menuCategory").value.trim() || FALLBACK_CATEGORY,
           name,
           price: Number(document.getElementById("menuPrice").value) || 0,
@@ -602,7 +622,7 @@
       const item = allMenus.find(m => String(m.id) === String(menuId));
       if (!item) return;
       try {
-        await fetchJson(`${SUPABASE_URL}/rest/v1/menus?id=eq.${encodeURIComponent(item.id)}`, {
+        await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(item.id)}`, {
           method: "PATCH",
           headers: writeHeaders(),
           body: JSON.stringify({ is_sold_out: !item.is_sold_out })
@@ -620,7 +640,7 @@
       if (!item) return;
       const nextActive = item.is_active === false;
       try {
-        await fetchJson(`${SUPABASE_URL}/rest/v1/menus?id=eq.${encodeURIComponent(item.id)}`, {
+        await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(item.id)}`, {
           method: "PATCH",
           headers: writeHeaders(),
           body: JSON.stringify({ is_active: nextActive })
@@ -637,7 +657,7 @@
       const item = allMenus.find(m => String(m.id) === String(menuId));
       if (!item || !confirm(`'${item.name}' 메뉴를 삭제할까요?`)) return;
       try {
-        await fetchJson(`${SUPABASE_URL}/rest/v1/menus?id=eq.${encodeURIComponent(item.id)}`, {
+        await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(item.id)}`, {
           method: "DELETE",
           headers: writeHeaders("return=minimal")
         });
@@ -717,7 +737,7 @@
       if (!isAdmin) return;
       try {
         for (const [oldName, newName] of Object.entries(catRenames)) {
-          await fetchJson(`${SUPABASE_URL}/rest/v1/menus?category=eq.${encodeURIComponent(oldName)}`, {
+          await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&category=eq.${encodeURIComponent(oldName)}`, {
             method: "PATCH",
             headers: writeHeaders(),
             body: JSON.stringify({ category: newName })
@@ -733,7 +753,7 @@
         if (removed.length) {
           const fallback = finalOrder[0] || FALLBACK_CATEGORY;
           for (const rem of removed) {
-            await fetchJson(`${SUPABASE_URL}/rest/v1/menus?category=eq.${encodeURIComponent(rem)}`, {
+            await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&category=eq.${encodeURIComponent(rem)}`, {
               method: "PATCH",
               headers: writeHeaders(),
               body: JSON.stringify({ category: fallback })
@@ -745,7 +765,7 @@
         await fetchJson(`${SUPABASE_URL}/rest/v1/category_settings?on_conflict=id`, {
           method: "POST",
           headers: writeHeaders("resolution=merge-duplicates,return=representation"),
-          body: JSON.stringify({ id: storeId, categories: finalOrder })
+          body: JSON.stringify({ id: storeId, store_id: storeId, categories: finalOrder })
         });
 
         catModal.classList.remove("open");
@@ -793,6 +813,11 @@
       }
     });
 
+    document.getElementById("layoutToggleBtn").addEventListener("click", () => {
+      isListMode = !isListMode;
+      renderMenus();
+    });
+
     document.getElementById("refreshBtn").addEventListener("click", () => {
       loadDataSafe(true);
     });
@@ -803,6 +828,7 @@
       }
     });
 
+    applyLayoutMode();
     loadDataSafe(false);
   </script>
 </body>
