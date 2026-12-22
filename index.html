@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>메뉴판</title>
+  <style>
+    :root { --bg:#f7f7f8; --card:#fff; --text:#18181b; --muted:#71717a; --accent:#111827; --border:#e4e4e7; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    header { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); padding:14px 16px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    h1 { margin:0; font-size:20px; }
+    .meta { margin-top:4px; font-size:13px; color:var(--muted); }
+    .notice { margin-top:6px; font-size:12px; color:#3f3f46; background:#f4f4f5; padding:6px 10px; border-radius:8px; display:none; }
+    .refresh-btn { border:1px solid #d4d4d8; background:#fff; color:var(--text); border-radius:10px; padding:8px 12px; font-size:13px; white-space:nowrap; cursor:pointer; }
+    .refresh-btn:active { transform:scale(0.98); }
+    .tabs { display:flex; gap:8px; overflow-x:auto; padding:10px 16px; background:#fff; border-bottom:1px solid var(--border); }
+    .tab { border:1px solid #d4d4d8; background:#fff; color:var(--text); border-radius:999px; padding:7px 14px; font-size:14px; white-space:nowrap; cursor:pointer; }
+    .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; padding:16px; max-width:960px; margin:0 auto; }
+    .card { background:var(--card); border-radius:14px; overflow:hidden; border:1px solid var(--border); display:flex; flex-direction:column; }
+    .thumb-wrap { position:relative; aspect-ratio:1/1; background:#e4e4e7; }
+    .thumb { width:100%; height:100%; object-fit:cover; display:block; }
+    .soldout { position:absolute; inset:0; background:rgba(0,0,0,.62); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; }
+    .body { padding:10px 12px; display:flex; flex-direction:column; gap:4px; flex:1; }
+    .cat { font-size:11px; color:var(--muted); }
+    .name { font-size:15px; font-weight:700; }
+    .desc { font-size:12px; color:var(--muted); line-height:1.35; }
+    .price { margin-top:auto; padding-top:6px; font-size:14px; font-weight:700; }
+    .empty { grid-column:1/-1; text-align:center; padding:40px 16px; color:var(--muted); font-size:14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="storeName">메뉴판</h1>
+      <div class="meta" id="storeHours">불러오는 중...</div>
+      <div class="notice" id="storeNotice"></div>
+    </div>
+    <button class="refresh-btn" id="refreshBtn" type="button">새로고침</button>
+  </header>
+  <nav class="tabs" id="tabs"></nav>
+  <main class="grid" id="grid"></main>
+
+  <script>
+    const SUPABASE_URL = "https://cemydsvpuejumcgdfdv.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_Q9Yk_ImB_LAGOyNQ1HH_6Q_pF6c7d6a";
+    const headers = { apikey: SUPABASE_ANON_KEY };
+
+    // Supabase 연결이 안 될 때 임시로 보여줄 기본 데이터
+    const FALLBACK_STORE = {
+      store_name: "히카리",
+      hours: "임시 메뉴판 표시 중 (서버 연결 대기)",
+      notice: "네트워크/DNS 연결이 복구되면 Supabase 메뉴가 자동으로 반영됩니다."
+    };
+    const FALLBACK_CATEGORIES = ["대표", "식사", "음료"];
+    const FALLBACK_MENUS = [
+      { id: 1, category: "대표", name: "기본 메뉴 1", description: "임시 등록 메뉴입니다.", price: 8000, is_sold_out: false, image_url: "" },
+      { id: 2, category: "식사", name: "기본 메뉴 2", description: "임시 등록 메뉴입니다.", price: 9500, is_sold_out: false, image_url: "" },
+      { id: 3, category: "음료", name: "아메리카노", description: "임시 등록 메뉴입니다.", price: 4500, is_sold_out: false, image_url: "" }
+    ];
+
+    const params = new URLSearchParams(location.search);
+    const storeId = (params.get("store") || "default").trim() || "default";
+
+    let allMenus = [];
+    let orderedCategories = [];
+    let selectedCategory = "전체";
+
+    const fmt = new Intl.NumberFormat("ko-KR");
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    async function fetchJson(url) {
+      const res = await fetch(url, { headers, cache: "no-store" });
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 120)}` : ""}`);
+      }
+      return res.json();
+    }
+
+    function applyStoreHeader(store) {
+      const title = `${store.store_name || "매장"} 메뉴판`;
+      document.title = title;
+      document.getElementById("storeName").textContent = title;
+      document.getElementById("storeHours").textContent = store.hours || "";
+      const noticeEl = document.getElementById("storeNotice");
+      if (store.notice) {
+        noticeEl.textContent = store.notice;
+        noticeEl.style.display = "block";
+      } else {
+        noticeEl.style.display = "none";
+      }
+    }
+
+    function applyMenus(order, menus) {
+      allMenus = Array.isArray(menus) ? menus : [];
+      const menuCats = [...new Set(allMenus.map(m => (m.category || "").trim()).filter(Boolean))];
+      orderedCategories = [
+        ...order.filter(c => menuCats.includes(c)),
+        ...menuCats.filter(c => !order.includes(c))
+      ];
+
+      if (selectedCategory !== "전체" && !orderedCategories.includes(selectedCategory)) {
+        selectedCategory = "전체";
+      }
+
+      renderTabs(["전체", ...orderedCategories]);
+      renderMenus();
+    }
+
+    async function loadData() {
+      const encodedStore = encodeURIComponent(storeId);
+      try {
+        const [stores, cats, menus] = await Promise.all([
+          fetchJson(`${SUPABASE_URL}/rest/v1/store_settings?id=eq.${encodedStore}&select=*`),
+          fetchJson(`${SUPABASE_URL}/rest/v1/category_settings?id=eq.${encodedStore}&select=*`),
+          fetchJson(`${SUPABASE_URL}/rest/v1/menus?is_active=eq.true&order=sort_order.asc,name.asc`)
+        ]);
+
+        const store = stores[0] || FALLBACK_STORE;
+        applyStoreHeader(store);
+
+        const order = Array.isArray(cats[0]?.categories) ? cats[0].categories : FALLBACK_CATEGORIES;
+        const rows = Array.isArray(menus) && menus.length ? menus : FALLBACK_MENUS;
+        applyMenus(order, rows);
+      } catch (err) {
+        applyStoreHeader({
+          ...FALLBACK_STORE,
+          hours: `임시 메뉴판 표시 중 (${err.message})`
+        });
+        applyMenus(FALLBACK_CATEGORIES, FALLBACK_MENUS);
+      }
+    }
+
+    function renderTabs(categories) {
+      const tabsEl = document.getElementById("tabs");
+      tabsEl.innerHTML = "";
+      categories.forEach(cat => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab" + (cat === selectedCategory ? " active" : "");
+        btn.textContent = cat;
+        btn.onclick = () => {
+          selectedCategory = cat;
+          renderTabs(categories);
+          renderMenus();
+        };
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    function renderMenus() {
+      const grid = document.getElementById("grid");
+      const items = selectedCategory === "전체"
+        ? allMenus
+        : allMenus.filter(m => m.category === selectedCategory);
+
+      if (!items.length) {
+        grid.innerHTML = `<div class="empty">표시할 메뉴가 없습니다.</div>`;
+        return;
+      }
+
+      grid.innerHTML = items.map(item => {
+        const name = escapeHtml(item.name || "");
+        const category = escapeHtml(item.category || "");
+        const desc = escapeHtml(item.description || "");
+        const imgUrl = item.image_url ? escapeHtml(item.image_url) : "";
+        return `
+          <article class="card">
+            <div class="thumb-wrap">
+              ${imgUrl ? `<img class="thumb" src="${imgUrl}" alt="${name}" loading="lazy" onerror="this.remove()" />` : ""}
+              ${item.is_sold_out ? `<div class="soldout">품절</div>` : ""}
+            </div>
+            <div class="body">
+              <div class="cat">${category}</div>
+              <div class="name">${name}</div>
+              ${desc ? `<div class="desc">${desc}</div>` : ""}
+              <div class="price">${fmt.format(Number(item.price) || 0)}원</div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      document.getElementById("storeHours").textContent = "새로고침 중...";
+      loadData();
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
