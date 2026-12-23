@@ -5,12 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>메뉴판</title>
   <style>
-    :root { --bg:#f7f7f8; --card:#fff; --text:#18181b; --muted:#71717a; --accent:#111827; --border:#e4e4e7; --danger:#dc2626; --sticky-offset:144px; }
+    :root { --bg:#f7f7f8; --card:#fff; --text:#18181b; --muted:#71717a; --accent:#111827; --border:#e4e4e7; --danger:#dc2626; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding-bottom:92px; }
     body.view-only { padding-bottom:24px; }
-    .sticky-top { position:sticky; top:0; z-index:25; background:rgba(255,255,255,.98); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); }
-    header { padding:14px 16px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    header { position:sticky; top:0; z-index:20; background:rgba(255,255,255,.96); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); padding:14px 16px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
     h1 { margin:0; font-size:20px; }
     .meta { margin-top:4px; font-size:13px; color:var(--muted); }
     .notice { margin-top:6px; font-size:12px; color:#3f3f46; background:#f4f4f5; padding:6px 10px; border-radius:8px; display:none; }
@@ -24,19 +23,19 @@
     .btn:disabled { opacity:.6; cursor:default; }
     .btn:active { transform:scale(0.98); }
     .hidden { display:none !important; }
-    .admin-bar { display:none; background:#fef3c7; border-top:1px solid #fde68a; padding:10px 16px; }
+    .admin-bar { display:none; background:#fef3c7; border-bottom:1px solid #fde68a; padding:10px 16px; }
     .admin-bar.active { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
     .admin-bar-left { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 
     /* 상단 고정 분류 탭 */
-    .tabs { display:flex; gap:8px; overflow-x:auto; padding:10px 16px; background:#fff; border-top:1px solid var(--border); scrollbar-width:none; }
+    .tabs { position:sticky; top:68px; z-index:19; display:flex; gap:8px; overflow-x:auto; padding:10px 16px; background:#fff; border-bottom:1px solid var(--border); scrollbar-width:none; }
     .tabs::-webkit-scrollbar { display:none; }
     .tab { border:1px solid #d4d4d8; background:#fff; color:var(--text); border-radius:999px; padding:8px 16px; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; }
     .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
 
     /* 전체 메뉴 컨테이너 & 분류별 섹션 */
     .sections-wrap { max-width:1040px; margin:0 auto; padding:12px 12px 16px; }
-    .category-section { scroll-margin-top:var(--sticky-offset); margin-bottom:28px; }
+    .category-section { scroll-margin-top:138px; margin-bottom:28px; }
     .category-divider-banner {
       display:flex;
       align-items:baseline;
@@ -51,6 +50,20 @@
     }
     .category-divider-title { margin:0; font-size:24px; font-weight:800; letter-spacing:-0.02em; }
     .category-divider-count { font-size:13px; color:#d4d4d8; white-space:nowrap; font-weight:600; }
+
+    .next-cat-bar {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-top:14px;
+      padding:12px 14px;
+      border:1px solid var(--border);
+      border-radius:12px;
+      background:#fff;
+      font-size:13px;
+      color:var(--muted);
+    }
 
     .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
     @media (min-width: 768px) {
@@ -147,39 +160,36 @@
   </section>
 
   <div id="appShell">
-    <div class="sticky-top" id="stickyTop">
-      <header>
-        <div>
-          <h1 id="storeName">메뉴판</h1>
-          <div class="meta" id="storeHours">불러오는 중...</div>
-          <div class="notice" id="storeNotice"></div>
-        </div>
-        <div class="header-actions">
-          <span class="table-badge" id="tableBadge">테이블 미선택 · 메뉴 전용</span>
-          <button class="btn hidden" id="changeTableBtn" type="button">테이블 선택</button>
-          <button class="btn" id="layoutToggleBtn" type="button">리스트 보기</button>
-          <button class="btn" id="refreshBtn" type="button">새로고침</button>
-          <button class="btn primary" id="adminToggleBtn" type="button">관리자</button>
-        </div>
-      </header>
-
-      <div class="admin-bar" id="adminBar">
-        <div class="admin-bar-left">
-          <strong>관리자 모드</strong>
-          <button class="btn small primary" id="openQrModalBtn" type="button">QR/바코드 띄우기</button>
-          <button class="btn small" id="clearTableBtn" type="button">테이블 해제</button>
-          <button class="btn small primary" id="addMenuBtn" type="button">+ 메뉴 추가</button>
-          <button class="btn small" id="openCatModalBtn" type="button">분류 관리</button>
-          <button class="btn small" id="openStoreModalBtn" type="button">점포 정보 수정</button>
-          <button class="btn small" id="openPinChangeBtn" type="button">PIN 변경</button>
-          <button class="btn small danger" id="logoutStoreBtn" type="button">점포 전환</button>
-        </div>
-        <span class="meta">숨김 메뉴 포함 표시 중</span>
+    <header>
+      <div>
+        <h1 id="storeName">메뉴판</h1>
+        <div class="meta" id="storeHours">불러오는 중...</div>
+        <div class="notice" id="storeNotice"></div>
       </div>
+      <div class="header-actions">
+        <span class="table-badge" id="tableBadge">테이블 미선택 · 메뉴 전용</span>
+        <button class="btn hidden" id="changeTableBtn" type="button">테이블 선택</button>
+        <button class="btn" id="layoutToggleBtn" type="button">리스트 보기</button>
+        <button class="btn" id="refreshBtn" type="button">새로고침</button>
+        <button class="btn primary" id="adminToggleBtn" type="button">관리자</button>
+      </div>
+    </header>
 
-      <nav class="tabs" id="tabs"></nav>
+    <div class="admin-bar" id="adminBar">
+      <div class="admin-bar-left">
+        <strong>관리자 모드</strong>
+        <button class="btn small primary" id="openQrModalBtn" type="button">QR/바코드 띄우기</button>
+        <button class="btn small" id="clearTableBtn" type="button">테이블 해제</button>
+        <button class="btn small primary" id="addMenuBtn" type="button">+ 메뉴 추가</button>
+        <button class="btn small" id="openCatModalBtn" type="button">분류 관리</button>
+        <button class="btn small" id="openStoreModalBtn" type="button">점포 정보 수정</button>
+        <button class="btn small" id="openPinChangeBtn" type="button">PIN 변경</button>
+        <button class="btn small danger" id="logoutStoreBtn" type="button">점포 전환</button>
+      </div>
+      <span class="meta">숨김 메뉴 포함 표시 중</span>
     </div>
 
+    <nav class="tabs" id="tabs"></nav>
     <main class="sections-wrap" id="grid"></main>
 
     <div class="order-bar" id="orderBar">
@@ -461,6 +471,7 @@
     let currentStore = { ...FALLBACK_STORE, id: storeId };
     let allMenus = [];
     let orderedCategories = [];
+    let visibleCategories = [];
     let selectedCategory = "";
     let isLoadingData = false;
     let editingMenu = null;
@@ -474,17 +485,6 @@
     let detailQty = 1;
 
     const fmt = new Intl.NumberFormat("ko-KR");
-
-    function syncStickyOffset() {
-      const stickyEl = document.getElementById("stickyTop");
-      const h = stickyEl ? stickyEl.offsetHeight : 136;
-      document.documentElement.style.setProperty("--sticky-offset", `${h + 8}px`);
-    }
-
-    function getStickyOffset() {
-      const stickyEl = document.getElementById("stickyTop");
-      return (stickyEl ? stickyEl.offsetHeight : 136) + 8;
-    }
 
     function hasTableSelected() {
       return Boolean(String(currentTableNo || "").trim());
@@ -528,7 +528,6 @@
       } else {
         setOrderStatus(`테이블 ${currentTableNo} 연결됨`);
       }
-      syncStickyOffset();
     }
 
     function setTableNo(nextTableNo) {
@@ -605,7 +604,6 @@
     function showAppShell() {
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("appShell").classList.remove("hidden");
-      syncStickyOffset();
     }
 
     async function authenticateStore(bizInput, pinInput) {
@@ -954,7 +952,6 @@
       } else {
         noticeEl.style.display = "none";
       }
-      syncStickyOffset();
     }
 
     function sanitizeCategories(list) {
@@ -988,7 +985,6 @@
       }
       renderTabs(orderedCategories);
       renderMenus();
-      syncStickyOffset();
     }
 
     async function loadData(showUpdatedBadge = false) {
@@ -1029,6 +1025,14 @@
       }
     }
 
+    function getStickyOffset() {
+      const headerH = document.querySelector("header")?.offsetHeight || 68;
+      const adminBar = document.getElementById("adminBar");
+      const adminH = adminBar?.classList.contains("active") ? adminBar.offsetHeight : 0;
+      const tabsH = document.getElementById("tabs")?.offsetHeight || 52;
+      return headerH + adminH + tabsH + 8;
+    }
+
     function jumpToCategory(cat, announce = false) {
       if (!orderedCategories.includes(cat)) return;
       selectedCategory = cat;
@@ -1056,7 +1060,6 @@
         };
         tabsEl.appendChild(btn);
       });
-      syncStickyOffset();
     }
 
     function renderCardHtml(item, canOrder) {
@@ -1100,6 +1103,7 @@
       const wrap = document.getElementById("grid");
 
       if (!allMenus.length) {
+        visibleCategories = [];
         wrap.innerHTML = `<div class="empty">표시할 메뉴가 없습니다.</div>`;
         return;
       }
@@ -1108,9 +1112,27 @@
         ? orderedCategories
         : [...new Set(allMenus.map(m => String(m.category ?? "").trim() || FALLBACK_CATEGORY))];
 
-      const sectionsHtml = cats.map((cat) => {
+      const sectionEntries = cats.map(cat => {
         const items = allMenus.filter(m => (String(m.category ?? "").trim() || FALLBACK_CATEGORY) === cat);
-        if (!items.length && !isAdmin) return "";
+        if (!items.length && !isAdmin) return null;
+        return { cat, items };
+      }).filter(Boolean);
+
+      visibleCategories = sectionEntries.map(entry => entry.cat);
+
+      const sectionsHtml = sectionEntries.map(({ cat, items }, idx) => {
+        const isLast = idx === sectionEntries.length - 1;
+        const nextCat = visibleCategories[(idx + 1) % visibleCategories.length];
+        const nextBar = !isLast && visibleCategories.length > 1
+          ? `<div class="next-cat-bar">
+               <span>다음 분류: ${escapeHtml(nextCat)}</span>
+               <button class="btn small primary" type="button" onclick="jumpToCategory('${escapeHtml(nextCat)}', true)">다음 분류로 이동</button>
+             </div>`
+          : isLast
+            ? `<div class="next-cat-bar">
+                 <span>마지막 분류입니다</span>
+               </div>`
+            : "";
         return `
           <section class="category-section" data-cat="${escapeHtml(cat)}">
             <div class="category-divider-banner">
@@ -1120,9 +1142,10 @@
             <div class="grid">
               ${items.length ? items.map(item => renderCardHtml(item, canOrder)).join("") : `<div class="empty">이 분류에 메뉴가 없습니다.</div>`}
             </div>
+            ${nextBar}
           </section>
         `;
-      }).filter(Boolean).join("");
+      }).join("");
 
       wrap.innerHTML = sectionsHtml || `<div class="empty">표시할 메뉴가 없습니다.</div>`;
     }
@@ -1132,15 +1155,15 @@
     }
 
     function tryAdvanceCategoryFromBottom() {
-      if (isCategoryJumping || isAnyModalOpen() || orderedCategories.length < 2) return;
-      const idx = orderedCategories.indexOf(selectedCategory);
-      if (idx === -1) return;
+      if (isCategoryJumping || isAnyModalOpen() || visibleCategories.length < 2) return;
+      const idx = visibleCategories.indexOf(selectedCategory);
+      if (idx === -1 || idx >= visibleCategories.length - 1) return;
       const currentSec = document.querySelector(`.category-section[data-cat="${CSS.escape(selectedCategory)}"]`);
       if (!currentSec) return;
       const rect = currentSec.getBoundingClientRect();
       const orderBarH = document.getElementById("orderBar")?.classList.contains("hidden") ? 0 : 86;
       if (rect.bottom <= window.innerHeight - orderBarH + 6) {
-        const nextCat = orderedCategories[(idx + 1) % orderedCategories.length];
+        const nextCat = visibleCategories[idx + 1];
         jumpToCategory(nextCat, true);
       }
     }
@@ -1172,8 +1195,6 @@
         renderTabs(orderedCategories);
       }
     }, { passive: true });
-
-    window.addEventListener("resize", syncStickyOffset, { passive: true });
 
     function setAdminState(nextAdmin) {
       isAdmin = nextAdmin;
@@ -1440,7 +1461,6 @@
       applyOrderPermissions();
       updateCartSummary();
       applyLayoutMode();
-      syncStickyOffset();
       loadDataSafe(false);
     }
   </script>
