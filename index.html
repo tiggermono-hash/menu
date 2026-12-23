@@ -78,52 +78,73 @@
     .qr-box { display:flex; flex-direction:column; align-items:center; gap:10px; padding:12px; border:1px solid var(--border); border-radius:12px; background:#fafafa; }
     .qr-box img { width:220px; height:220px; object-fit:contain; background:#fff; padding:8px; border-radius:10px; border:1px solid var(--border); }
     .qr-url { width:100%; font-size:12px; color:#3f3f46; word-break:break-all; background:#fff; border:1px solid var(--border); border-radius:8px; padding:8px; }
+    .login-card { max-width:400px; margin:64px auto; background:#fff; border:1px solid var(--border); border-radius:18px; padding:24px; box-shadow:0 10px 30px rgba(0,0,0,.06); }
+    .login-card h2 { margin:0 0 6px; font-size:22px; }
+    .login-error { color:var(--danger); font-size:13px; min-height:20px; margin-top:6px; }
     .toast { position:fixed; bottom:78px; left:50%; transform:translateX(-50%); background:#18181b; color:#fff; padding:10px 16px; border-radius:999px; font-size:13px; z-index:90; display:none; }
     .toast.show { display:block; }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1 id="storeName">메뉴판</h1>
-      <div class="meta" id="storeHours">불러오는 중...</div>
-      <div class="notice" id="storeNotice"></div>
+  <section class="login-card hidden" id="loginScreen">
+    <h2>점포 로그인</h2>
+    <div class="meta" style="margin-bottom:16px;">사업자번호와 관리자 PIN을 입력해 메뉴판을 여세요.</div>
+    <div class="field">
+      <label for="loginBizInput">사업자번호</label>
+      <input id="loginBizInput" type="text" inputmode="numeric" placeholder="예: 8413501800" autocomplete="username" />
     </div>
-    <div class="header-actions">
-      <span class="table-badge" id="tableBadge">테이블 미선택 · 메뉴 전용</span>
-      <button class="btn hidden" id="changeTableBtn" type="button">테이블 선택</button>
-      <button class="btn" id="layoutToggleBtn" type="button">리스트 보기</button>
-      <button class="btn" id="refreshBtn" type="button">새로고침</button>
-      <button class="btn primary" id="adminToggleBtn" type="button">관리자</button>
+    <div class="field">
+      <label for="loginPinInput">관리자 PIN</label>
+      <input id="loginPinInput" type="password" inputmode="numeric" placeholder="PIN 입력" autocomplete="current-password" />
     </div>
-  </header>
+    <button class="btn primary" id="loginSubmitBtn" type="button" style="width:100%;padding:11px;">로그인</button>
+    <div class="login-error" id="loginError"></div>
+  </section>
 
-  <div class="admin-bar" id="adminBar">
-    <div class="admin-bar-left">
-      <strong>관리자 모드</strong>
-      <button class="btn small primary" id="openQrModalBtn" type="button">QR/바코드 띄우기</button>
-      <button class="btn small" id="clearTableBtn" type="button">테이블 해제</button>
-      <button class="btn small primary" id="addMenuBtn" type="button">+ 메뉴 추가</button>
-      <button class="btn small" id="openCatModalBtn" type="button">분류 관리</button>
-      <button class="btn small" id="openStoreModalBtn" type="button">점포 정보 수정</button>
-      <button class="btn small" id="openPinChangeBtn" type="button">PIN 변경</button>
-    </div>
-    <span class="meta">숨김 메뉴 포함 표시 중</span>
-  </div>
+  <div id="appShell">
+    <header>
+      <div>
+        <h1 id="storeName">메뉴판</h1>
+        <div class="meta" id="storeHours">불러오는 중...</div>
+        <div class="notice" id="storeNotice"></div>
+      </div>
+      <div class="header-actions">
+        <span class="table-badge" id="tableBadge">테이블 미선택 · 메뉴 전용</span>
+        <button class="btn hidden" id="changeTableBtn" type="button">테이블 선택</button>
+        <button class="btn" id="layoutToggleBtn" type="button">리스트 보기</button>
+        <button class="btn" id="refreshBtn" type="button">새로고침</button>
+        <button class="btn primary" id="adminToggleBtn" type="button">관리자</button>
+      </div>
+    </header>
 
-  <nav class="tabs" id="tabs"></nav>
-  <main class="grid" id="grid"></main>
-
-  <div class="order-bar" id="orderBar">
-    <div class="order-summary">
-      <strong id="cartSummaryText">담은 메뉴 없음</strong>
-      <span id="orderStatusText">테이블 미선택 상태 (메뉴 조회 전용)</span>
+    <div class="admin-bar" id="adminBar">
+      <div class="admin-bar-left">
+        <strong>관리자 모드</strong>
+        <button class="btn small primary" id="openQrModalBtn" type="button">QR/바코드 띄우기</button>
+        <button class="btn small" id="clearTableBtn" type="button">테이블 해제</button>
+        <button class="btn small primary" id="addMenuBtn" type="button">+ 메뉴 추가</button>
+        <button class="btn small" id="openCatModalBtn" type="button">분류 관리</button>
+        <button class="btn small" id="openStoreModalBtn" type="button">점포 정보 수정</button>
+        <button class="btn small" id="openPinChangeBtn" type="button">PIN 변경</button>
+        <button class="btn small danger" id="logoutStoreBtn" type="button">점포 전환</button>
+      </div>
+      <span class="meta">숨김 메뉴 포함 표시 중</span>
     </div>
-    <div class="order-controls">
-      <input class="order-note-input" id="orderNoteInput" type="text" placeholder="요청사항 (예: 덜 맵게)" />
-      <button class="btn" id="openCartBtn" type="button">장바구니</button>
-      <button class="btn" id="callStaffBtn" type="button">직원호출</button>
-      <button class="btn primary" id="submitOrderBtn" type="button">주문하기</button>
+
+    <nav class="tabs" id="tabs"></nav>
+    <main class="grid" id="grid"></main>
+
+    <div class="order-bar" id="orderBar">
+      <div class="order-summary">
+        <strong id="cartSummaryText">담은 메뉴 없음</strong>
+        <span id="orderStatusText">테이블 미선택 상태 (메뉴 조회 전용)</span>
+      </div>
+      <div class="order-controls">
+        <input class="order-note-input" id="orderNoteInput" type="text" placeholder="요청사항 (예: 덜 맵게)" />
+        <button class="btn" id="openCartBtn" type="button">장바구니</button>
+        <button class="btn" id="callStaffBtn" type="button">직원호출</button>
+        <button class="btn primary" id="submitOrderBtn" type="button">주문하기</button>
+      </div>
     </div>
   </div>
 
@@ -300,12 +321,13 @@
     const SUPABASE_URL = "https://cemydsvpuejumcgdcfdv.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_Q9Yk_ImB_LAGOyNQ1HH_6Q_pF6c7d6a";
     const STORAGE_BUCKET = "menu-images";
-    const DEFAULT_ADMIN_PIN = "1234";
+    const DEFAULT_ADMIN_PIN = "07121115";
     const FALLBACK_CATEGORY = "미분류";
     const TABLE_PRESETS = ["1", "2", "3", "4", "5", "6", "7", "8", "T01", "T02", "룸1", "룸2"];
+    const SESSION_KEY = "emenu_web_store_session";
 
     const FALLBACK_STORE = {
-      store_name: "히카리",
+      store_name: "매장",
       hours: "임시 메뉴판 표시 중 (서버 연결 대기)",
       address: "",
       contact: "",
@@ -320,13 +342,35 @@
     ];
 
     const params = new URLSearchParams(location.search);
-    const storeId = (params.get("store") || "8413501800").trim() || "8413501800";
+    const queryStore = (params.get("store") || "").trim();
     const isGuestParam = (params.get("view") || "").toLowerCase() === "guest";
     const initialListMode = (params.get("layout") || "").toLowerCase() === "list" || isGuestParam;
-    const pinStorageKey = `emenu_admin_pin_${storeId}`;
-    const tableStorageKey = `emenu_table_no_${storeId}`;
+
+    function loadSavedSession() {
+      try {
+        const raw = sessionStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed?.storeId ? parsed : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function saveSession(session) {
+      try {
+        if (!session) sessionStorage.removeItem(SESSION_KEY);
+        else sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      } catch (_) {}
+    }
+
+    const savedSession = loadSavedSession();
+    let storeId = queryStore || savedSession?.storeId || "";
+    let pinStorageKey = storeId ? `emenu_admin_pin_${storeId}` : "";
+    let tableStorageKey = storeId ? `emenu_table_no_${storeId}` : "";
 
     function resolveInitialTableNo() {
+      if (!storeId) return "";
       const fromQuery = (params.get("table") || "").trim();
       if (fromQuery) {
         try { sessionStorage.setItem(tableStorageKey, fromQuery); } catch (_) {}
@@ -340,7 +384,7 @@
     }
 
     let currentTableNo = resolveInitialTableNo();
-    let isAdmin = false;
+    let isAdmin = !queryStore && Boolean(savedSession?.storeId);
     let isListMode = initialListMode;
     let currentStore = { ...FALLBACK_STORE, id: storeId };
     let allMenus = [];
@@ -359,9 +403,11 @@
     }
 
     function getAdminPin() {
+      if (!pinStorageKey) return DEFAULT_ADMIN_PIN;
       try { return localStorage.getItem(pinStorageKey) || DEFAULT_ADMIN_PIN; } catch (_) { return DEFAULT_ADMIN_PIN; }
     }
     function setAdminPin(nextPin) {
+      if (!pinStorageKey) return;
       try { localStorage.setItem(pinStorageKey, nextPin); } catch (_) {}
     }
 
@@ -378,10 +424,7 @@
       badge.textContent = selected ? `테이블 ${currentTableNo}` : "테이블 미선택 · 메뉴 전용";
       badge.classList.toggle("readonly", !selected);
 
-      // 테이블 변경은 관리자 모드에서만 가능
       changeBtn.classList.toggle("hidden", !isAdmin);
-
-      // 테이블 미선택 시 주문/호출 바 숨김(메뉴만 표시)
       orderBar.classList.toggle("hidden", !selected);
       document.body.classList.toggle("view-only", !selected);
 
@@ -402,8 +445,10 @@
     function setTableNo(nextTableNo) {
       currentTableNo = String(nextTableNo || "").trim();
       try {
-        if (currentTableNo) sessionStorage.setItem(tableStorageKey, currentTableNo);
-        else sessionStorage.removeItem(tableStorageKey);
+        if (tableStorageKey) {
+          if (currentTableNo) sessionStorage.setItem(tableStorageKey, currentTableNo);
+          else sessionStorage.removeItem(tableStorageKey);
+        }
       } catch (_) {}
       applyOrderPermissions();
     }
@@ -459,6 +504,84 @@
       const text = await res.text().catch(() => "");
       return text ? JSON.parse(text) : null;
     }
+
+    function showLoginScreen(prefillBiz = "") {
+      document.getElementById("loginScreen").classList.remove("hidden");
+      document.getElementById("appShell").classList.add("hidden");
+      if (prefillBiz) document.getElementById("loginBizInput").value = prefillBiz;
+      document.getElementById("loginPinInput").value = "";
+      document.getElementById("loginError").textContent = "";
+    }
+
+    function showAppShell() {
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("appShell").classList.remove("hidden");
+    }
+
+    async function authenticateStore(bizInput, pinInput) {
+      const cleanBiz = bizInput.replace(/\D/g, "") || bizInput.trim();
+      const cleanPin = pinInput.trim();
+      if (!cleanBiz) throw new Error("사업자번호를 입력해 주세요.");
+
+      const rows = await fetchJson(
+        `${SUPABASE_URL}/rest/v1/store_settings?select=id,store_name,admin_pin`,
+        { headers: readHeaders() }
+      );
+      const stores = Array.isArray(rows) ? rows : [];
+      const matched = stores.find((s) => {
+        const storeDigits = String(s.id || "").replace(/\D/g, "") || String(s.id || "").trim();
+        return storeDigits === cleanBiz;
+      });
+      if (!matched) throw new Error("등록되지 않은 사업자번호입니다.");
+
+      const expectedPin = String(matched.admin_pin || DEFAULT_ADMIN_PIN).trim();
+      if (expectedPin && expectedPin !== cleanPin) {
+        throw new Error("비밀번호(PIN)가 일치하지 않습니다.");
+      }
+      return matched;
+    }
+
+    document.getElementById("loginSubmitBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("loginSubmitBtn");
+      const errEl = document.getElementById("loginError");
+      errEl.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "확인 중...";
+      try {
+        const biz = document.getElementById("loginBizInput").value;
+        const pin = document.getElementById("loginPinInput").value;
+        const matched = await authenticateStore(biz, pin);
+        storeId = String(matched.id).trim();
+        pinStorageKey = `emenu_admin_pin_${storeId}`;
+        tableStorageKey = `emenu_table_no_${storeId}`;
+        if (pin.trim()) setAdminPin(pin.trim());
+        saveSession({ storeId, storeName: matched.store_name || "" });
+        currentTableNo = resolveInitialTableNo();
+        isAdmin = true;
+        showAppShell();
+        document.getElementById("adminBar").classList.add("active");
+        document.getElementById("adminToggleBtn").textContent = "관리자 종료";
+        applyOrderPermissions();
+        await loadDataSafe(true);
+        showToast(`${matched.store_name || storeId} 로그인 완료`);
+      } catch (e) {
+        errEl.textContent = e.message || "로그인에 실패했습니다.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "로그인";
+      }
+    });
+
+    document.getElementById("logoutStoreBtn").addEventListener("click", () => {
+      saveSession(null);
+      isAdmin = false;
+      storeId = "";
+      pinStorageKey = "";
+      tableStorageKey = "";
+      currentTableNo = "";
+      cart.clear();
+      showLoginScreen();
+    });
 
     // 관리자 전용 테이블 선택 모달
     const tableModal = document.getElementById("tableModal");
@@ -689,7 +812,7 @@
       const rawMenus = Array.isArray(menus) ? menus : [];
       const menuCats = [...new Set(rawMenus.map(m => String(m.category ?? "").trim()).filter(c => c && c !== "전체"))];
       orderedCategories = hasDbCategories
-        ? cleanOrder
+        ? [...new Set([...cleanOrder, ...menuCats])]
         : [...cleanOrder.filter(c => menuCats.includes(c)), ...menuCats.filter(c => !cleanOrder.includes(c))];
 
       const rank = new Map(orderedCategories.map((cat, idx) => [cat, idx]));
@@ -713,6 +836,7 @@
     }
 
     async function loadData(showUpdatedBadge = false) {
+      if (!storeId) return;
       const encodedStore = encodeURIComponent(storeId);
       const menuActiveFilter = isAdmin ? "" : "&is_active=eq.true";
       const nowLabel = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -724,6 +848,7 @@
           fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodedStore}${menuActiveFilter}&order=sort_order.asc,name.asc`, { headers: readHeaders() })
         ]);
         const store = stores?.[0] || FALLBACK_STORE;
+        if (store?.admin_pin) setAdminPin(String(store.admin_pin).trim());
         applyStoreHeader(store, showUpdatedBadge ? `${nowLabel} 갱신됨` : "");
         const catRow = catsByStore?.[0] || catsById?.[0];
         const hasDbCategories = Array.isArray(catRow?.categories);
@@ -736,7 +861,7 @@
     }
 
     async function loadDataSafe(showUpdatedBadge = false) {
-      if (isLoadingData) return;
+      if (!storeId || isLoadingData) return;
       const btn = document.getElementById("refreshBtn");
       isLoadingData = true;
       btn.disabled = true;
@@ -1051,7 +1176,7 @@
       if (!isAdmin) return;
       const payload = {
         id: storeId,
-        store_name: document.getElementById("storeNameInput").value.trim() || "히카리",
+        store_name: document.getElementById("storeNameInput").value.trim() || "매장",
         hours: document.getElementById("storeHoursInput").value.trim(),
         address: document.getElementById("storeAddressInput").value.trim(),
         contact: document.getElementById("storeContactInput").value.trim(),
@@ -1070,10 +1195,17 @@
     document.getElementById("refreshBtn").addEventListener("click", () => loadDataSafe(true));
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadDataSafe(true); });
 
-    applyOrderPermissions();
-    updateCartSummary();
-    applyLayoutMode();
-    loadDataSafe(false);
+    if (!storeId) {
+      showLoginScreen();
+    } else {
+      showAppShell();
+      document.getElementById("adminBar").classList.toggle("active", isAdmin);
+      document.getElementById("adminToggleBtn").textContent = isAdmin ? "관리자 종료" : "관리자";
+      applyOrderPermissions();
+      updateCartSummary();
+      applyLayoutMode();
+      loadDataSafe(false);
+    }
   </script>
 </body>
 </html>
