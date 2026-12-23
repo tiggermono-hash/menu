@@ -8,18 +8,21 @@
     :root { --bg:#f7f7f8; --card:#fff; --text:#18181b; --muted:#71717a; --accent:#111827; --border:#e4e4e7; --danger:#dc2626; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding-bottom:92px; }
+    body.view-only { padding-bottom:24px; }
     header { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.95); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); padding:14px 16px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
     h1 { margin:0; font-size:20px; }
     .meta { margin-top:4px; font-size:13px; color:var(--muted); }
     .notice { margin-top:6px; font-size:12px; color:#3f3f46; background:#f4f4f5; padding:6px 10px; border-radius:8px; display:none; }
     .header-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     .table-badge { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; background:#fef3c7; border:1px solid #fde68a; font-size:12px; font-weight:700; color:#78350f; }
+    .table-badge.readonly { background:#f4f4f5; border-color:#d4d4d8; color:#52525b; }
     .btn { border:1px solid #d4d4d8; background:#fff; color:var(--text); border-radius:10px; padding:8px 12px; font-size:13px; white-space:nowrap; cursor:pointer; }
     .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
     .btn.danger { border-color:#fecaca; color:var(--danger); background:#fff5f5; }
     .btn.small { padding:5px 8px; font-size:11px; border-radius:8px; }
     .btn:disabled { opacity:.6; cursor:default; }
     .btn:active { transform:scale(0.98); }
+    .hidden { display:none !important; }
     .admin-bar { display:none; background:#fef3c7; border-bottom:1px solid #fde68a; padding:10px 16px; }
     .admin-bar.active { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
     .admin-bar-left { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
@@ -72,6 +75,9 @@
     .cart-list { display:flex; flex-direction:column; gap:8px; margin:10px 0; }
     .cart-row { display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; }
     .qty-box { display:inline-flex; align-items:center; gap:6px; }
+    .qr-box { display:flex; flex-direction:column; align-items:center; gap:10px; padding:12px; border:1px solid var(--border); border-radius:12px; background:#fafafa; }
+    .qr-box img { width:220px; height:220px; object-fit:contain; background:#fff; padding:8px; border-radius:10px; border:1px solid var(--border); }
+    .qr-url { width:100%; font-size:12px; color:#3f3f46; word-break:break-all; background:#fff; border:1px solid var(--border); border-radius:8px; padding:8px; }
     .toast { position:fixed; bottom:78px; left:50%; transform:translateX(-50%); background:#18181b; color:#fff; padding:10px 16px; border-radius:999px; font-size:13px; z-index:90; display:none; }
     .toast.show { display:block; }
   </style>
@@ -84,8 +90,8 @@
       <div class="notice" id="storeNotice"></div>
     </div>
     <div class="header-actions">
-      <span class="table-badge" id="tableBadge">테이블 미선택</span>
-      <button class="btn" id="changeTableBtn" type="button">테이블 변경</button>
+      <span class="table-badge" id="tableBadge">테이블 미선택 · 메뉴 전용</span>
+      <button class="btn hidden" id="changeTableBtn" type="button">테이블 선택</button>
       <button class="btn" id="layoutToggleBtn" type="button">리스트 보기</button>
       <button class="btn" id="refreshBtn" type="button">새로고침</button>
       <button class="btn primary" id="adminToggleBtn" type="button">관리자</button>
@@ -95,6 +101,8 @@
   <div class="admin-bar" id="adminBar">
     <div class="admin-bar-left">
       <strong>관리자 모드</strong>
+      <button class="btn small primary" id="openQrModalBtn" type="button">QR/바코드 띄우기</button>
+      <button class="btn small" id="clearTableBtn" type="button">테이블 해제</button>
       <button class="btn small primary" id="addMenuBtn" type="button">+ 메뉴 추가</button>
       <button class="btn small" id="openCatModalBtn" type="button">분류 관리</button>
       <button class="btn small" id="openStoreModalBtn" type="button">점포 정보 수정</button>
@@ -109,7 +117,7 @@
   <div class="order-bar" id="orderBar">
     <div class="order-summary">
       <strong id="cartSummaryText">담은 메뉴 없음</strong>
-      <span id="orderStatusText">테이블을 확인 후 호출/주문하세요</span>
+      <span id="orderStatusText">테이블 미선택 상태 (메뉴 조회 전용)</span>
     </div>
     <div class="order-controls">
       <input class="order-note-input" id="orderNoteInput" type="text" placeholder="요청사항 (예: 덜 맵게)" />
@@ -119,11 +127,11 @@
     </div>
   </div>
 
-  <!-- 테이블 선택 모달 -->
+  <!-- 관리자 전용 테이블 선택 모달 -->
   <div class="modal-backdrop" id="tableModal">
     <div class="modal">
-      <h2>테이블 선택</h2>
-      <div class="meta" style="margin-bottom:10px;">QR에 테이블이 없으면 여기서 선택해 주세요.</div>
+      <h2>테이블 선택 (관리자 전용)</h2>
+      <div class="meta" style="margin-bottom:10px;">선택된 테이블 기준으로 주문·직원호출 및 바코드(QR)가 생성됩니다.</div>
       <div class="preset-grid" id="tablePresetGrid"></div>
       <div class="field">
         <label for="tableCustomInput">직접 입력</label>
@@ -132,6 +140,22 @@
       <div class="modal-footer">
         <button class="btn" id="tableCancelBtn" type="button">닫기</button>
         <button class="btn primary" id="tableConfirmBtn" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 웹메뉴판 QR/바코드 모달 -->
+  <div class="modal-backdrop" id="qrModal">
+    <div class="modal">
+      <h2 id="qrModalTitle">웹메뉴판 QR/바코드</h2>
+      <div class="meta" id="qrModalDesc" style="margin-bottom:10px;"></div>
+      <div class="qr-box">
+        <img id="qrImage" alt="메뉴판 QR 코드" />
+        <div class="qr-url" id="qrUrlText"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="copyQrUrlBtn" type="button">링크 복사</button>
+        <button class="btn primary" id="closeQrModalBtn" type="button">닫기</button>
       </div>
     </div>
   </div>
@@ -296,7 +320,7 @@
     ];
 
     const params = new URLSearchParams(location.search);
-    const storeId = (params.get("store") || "default").trim() || "default";
+    const storeId = (params.get("store") || "8413501800").trim() || "8413501800";
     const isGuestParam = (params.get("view") || "").toLowerCase() === "guest";
     const initialListMode = (params.get("layout") || "").toLowerCase() === "list" || isGuestParam;
     const pinStorageKey = `emenu_admin_pin_${storeId}`;
@@ -323,13 +347,16 @@
     let orderedCategories = [];
     let selectedCategory = "";
     let isLoadingData = false;
-    let lastStoreMeta = "";
     let editingMenu = null;
     let catDraft = [];
     let catRenames = {};
     const cart = new Map();
 
     const fmt = new Intl.NumberFormat("ko-KR");
+
+    function hasTableSelected() {
+      return Boolean(String(currentTableNo || "").trim());
+    }
 
     function getAdminPin() {
       try { return localStorage.getItem(pinStorageKey) || DEFAULT_ADMIN_PIN; } catch (_) { return DEFAULT_ADMIN_PIN; }
@@ -338,18 +365,47 @@
       try { localStorage.setItem(pinStorageKey, nextPin); } catch (_) {}
     }
 
+    function applyOrderPermissions() {
+      const selected = hasTableSelected();
+      const badge = document.getElementById("tableBadge");
+      const changeBtn = document.getElementById("changeTableBtn");
+      const orderBar = document.getElementById("orderBar");
+      const noteInput = document.getElementById("orderNoteInput");
+      const cartBtn = document.getElementById("openCartBtn");
+      const callBtn = document.getElementById("callStaffBtn");
+      const submitBtn = document.getElementById("submitOrderBtn");
+
+      badge.textContent = selected ? `테이블 ${currentTableNo}` : "테이블 미선택 · 메뉴 전용";
+      badge.classList.toggle("readonly", !selected);
+
+      // 테이블 변경은 관리자 모드에서만 가능
+      changeBtn.classList.toggle("hidden", !isAdmin);
+
+      // 테이블 미선택 시 주문/호출 바 숨김(메뉴만 표시)
+      orderBar.classList.toggle("hidden", !selected);
+      document.body.classList.toggle("view-only", !selected);
+
+      noteInput.disabled = !selected;
+      cartBtn.disabled = !selected;
+      callBtn.disabled = !selected;
+      submitBtn.disabled = !selected;
+
+      if (!selected) {
+        cart.clear();
+        updateCartSummary();
+        setOrderStatus("테이블 미선택 상태 (메뉴 조회 전용)");
+      } else {
+        setOrderStatus(`테이블 ${currentTableNo} 연결됨`);
+      }
+    }
+
     function setTableNo(nextTableNo) {
       currentTableNo = String(nextTableNo || "").trim();
       try {
         if (currentTableNo) sessionStorage.setItem(tableStorageKey, currentTableNo);
         else sessionStorage.removeItem(tableStorageKey);
       } catch (_) {}
-      renderTableBadge();
-    }
-
-    function renderTableBadge() {
-      const badge = document.getElementById("tableBadge");
-      badge.textContent = currentTableNo ? `테이블 ${currentTableNo}` : "테이블 미선택";
+      applyOrderPermissions();
     }
 
     function applyLayoutMode() {
@@ -404,9 +460,10 @@
       return text ? JSON.parse(text) : null;
     }
 
-    // 테이블 선택 모달
+    // 관리자 전용 테이블 선택 모달
     const tableModal = document.getElementById("tableModal");
     function openTableModal() {
+      if (!isAdmin) return showToast("테이블 선택은 관리자 모드에서만 가능합니다.");
       const grid = document.getElementById("tablePresetGrid");
       grid.innerHTML = TABLE_PRESETS.map(t => `
         <button class="btn ${t === currentTableNo ? "primary" : ""}" type="button" data-preset="${escapeHtml(t)}">${escapeHtml(t)}</button>
@@ -424,11 +481,52 @@
     document.getElementById("changeTableBtn").addEventListener("click", openTableModal);
     document.getElementById("tableCancelBtn").addEventListener("click", () => tableModal.classList.remove("open"));
     document.getElementById("tableConfirmBtn").addEventListener("click", () => {
+      if (!isAdmin) return showToast("관리자 모드에서만 변경할 수 있습니다.");
       const val = document.getElementById("tableCustomInput").value.trim();
       if (!val) return showToast("테이블 번호나 이름을 입력해 주세요.");
       setTableNo(val);
       tableModal.classList.remove("open");
       showToast(`테이블 ${currentTableNo} 선택됨`);
+    });
+    document.getElementById("clearTableBtn").addEventListener("click", () => {
+      if (!isAdmin) return;
+      setTableNo("");
+      showToast("테이블 해제됨 (메뉴 전용)");
+    });
+
+    // QR/바코드 모달
+    const qrModal = document.getElementById("qrModal");
+    function buildMenuShareUrl() {
+      const base = `${location.origin}${location.pathname}`;
+      const q = new URLSearchParams({ store: storeId, view: "guest" });
+      if (hasTableSelected()) q.set("table", currentTableNo);
+      return `${base}?${q.toString()}`;
+    }
+    function openQrModal() {
+      if (!isAdmin) return;
+      const url = buildMenuShareUrl();
+      const selected = hasTableSelected();
+      document.getElementById("qrModalTitle").textContent = selected
+        ? `테이블 ${currentTableNo} 주문 가능 QR/바코드`
+        : "메뉴 전용 QR/바코드 (테이블 미선택)";
+      document.getElementById("qrModalDesc").textContent = selected
+        ? "스캔 시 해당 테이블로 바로 연결되어 주문 및 직원호출이 가능합니다."
+        : "테이블 미선택 상태라 스캔 시 메뉴 조회만 가능합니다. 주문이 필요하면 먼저 테이블을 선택하세요.";
+      document.getElementById("qrUrlText").textContent = url;
+      document.getElementById("qrImage").src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(url)}`;
+      qrModal.classList.add("open");
+    }
+    document.getElementById("openQrModalBtn").addEventListener("click", openQrModal);
+    document.getElementById("closeQrModalBtn").addEventListener("click", () => qrModal.classList.remove("open"));
+    document.getElementById("copyQrUrlBtn").addEventListener("click", async () => {
+      const url = document.getElementById("qrUrlText").textContent || "";
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("링크가 복사되었습니다.");
+      } catch (_) {
+        showToast("링크를 길게 눌러 복사해 주세요.");
+      }
     });
 
     // 장바구니 & 주문/호출 전송
@@ -446,6 +544,7 @@
     }
 
     window.addToCart = function(menuId) {
+      if (!hasTableSelected()) return showToast("테이블 미선택 상태입니다. (메뉴 조회 전용)");
       const item = allMenus.find(m => String(m.id) === String(menuId));
       if (!item || item.is_sold_out) return;
       const prev = cart.get(String(item.id));
@@ -502,6 +601,7 @@
       });
     }
     document.getElementById("openCartBtn").addEventListener("click", () => {
+      if (!hasTableSelected()) return showToast("테이블 미선택 상태입니다.");
       renderCartModal();
       cartModal.classList.add("open");
     });
@@ -513,10 +613,7 @@
     });
 
     async function sendStaffCall(reason = "직원호출") {
-      if (!currentTableNo) {
-        openTableModal();
-        throw new Error("먼저 테이블을 선택해 주세요.");
-      }
+      if (!hasTableSelected()) throw new Error("테이블 미선택 상태라 호출할 수 없습니다.");
       const payload = {
         store_id: storeId,
         table_no: currentTableNo,
@@ -533,10 +630,7 @@
     }
 
     async function submitOrder() {
-      if (!currentTableNo) {
-        openTableModal();
-        throw new Error("먼저 테이블을 선택해 주세요.");
-      }
+      if (!hasTableSelected()) throw new Error("테이블 미선택 상태라 주문할 수 없습니다.");
       const items = Array.from(cart.values());
       if (!items.length) throw new Error("담은 메뉴가 없습니다.");
       const totalPrice = items.reduce((sum, i) => sum + i.price * i.qty, 0);
@@ -568,14 +662,14 @@
       try { await submitOrder(); } catch (e) { showToast(e.message); }
     });
 
-    // 기존 스토어/메뉴 로직
+    // 스토어/메뉴 로직
     function applyStoreHeader(store, suffix = "") {
       currentStore = { ...FALLBACK_STORE, ...store, id: storeId };
       const title = `${currentStore.store_name || "매장"} 메뉴판`;
       document.title = title;
       document.getElementById("storeName").textContent = title;
-      lastStoreMeta = currentStore.hours || "";
-      document.getElementById("storeHours").textContent = suffix ? `${lastStoreMeta} · ${suffix}` : lastStoreMeta;
+      const baseMeta = currentStore.hours || "";
+      document.getElementById("storeHours").textContent = suffix ? `${baseMeta} · ${suffix}` : baseMeta;
       const noticeEl = document.getElementById("storeNotice");
       if (currentStore.notice) {
         noticeEl.textContent = currentStore.notice;
@@ -673,6 +767,7 @@
 
     function renderMenus() {
       applyLayoutMode();
+      const canOrder = hasTableSelected();
       const grid = document.getElementById("grid");
       const items = selectedCategory
         ? allMenus.filter(m => String(m.category ?? "").trim() === selectedCategory)
@@ -703,7 +798,7 @@
               ${desc ? `<div class="desc">${desc}</div>` : ""}
               <div class="price-row">
                 <div class="price">${fmt.format(Number(item.price) || 0)}원</div>
-                <button class="btn small" type="button" ${item.is_sold_out ? "disabled" : ""} onclick="addToCart('${id}')">담기</button>
+                ${canOrder ? `<button class="btn small" type="button" ${item.is_sold_out ? "disabled" : ""} onclick="addToCart('${id}')">담기</button>` : ""}
               </div>
             </div>
             ${isAdmin ? `
@@ -723,6 +818,7 @@
       isAdmin = nextAdmin;
       document.getElementById("adminBar").classList.toggle("active", isAdmin);
       document.getElementById("adminToggleBtn").textContent = isAdmin ? "관리자 종료" : "관리자";
+      applyOrderPermissions();
       loadDataSafe(true);
     }
 
@@ -974,11 +1070,10 @@
     document.getElementById("refreshBtn").addEventListener("click", () => loadDataSafe(true));
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadDataSafe(true); });
 
-    renderTableBadge();
+    applyOrderPermissions();
     updateCartSummary();
     applyLayoutMode();
     loadDataSafe(false);
-    if (!currentTableNo) openTableModal();
   </script>
 </body>
 </html>
