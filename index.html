@@ -7,12 +7,13 @@
   <style>
     :root { --bg:#f7f7f8; --card:#fff; --text:#18181b; --muted:#71717a; --accent:#111827; --border:#e4e4e7; --danger:#dc2626; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding-bottom:92px; }
     header { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.95); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); padding:14px 16px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
     h1 { margin:0; font-size:20px; }
     .meta { margin-top:4px; font-size:13px; color:var(--muted); }
     .notice { margin-top:6px; font-size:12px; color:#3f3f46; background:#f4f4f5; padding:6px 10px; border-radius:8px; display:none; }
     .header-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .table-badge { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; background:#fef3c7; border:1px solid #fde68a; font-size:12px; font-weight:700; color:#78350f; }
     .btn { border:1px solid #d4d4d8; background:#fff; color:var(--text); border-radius:10px; padding:8px 12px; font-size:13px; white-space:nowrap; cursor:pointer; }
     .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
     .btn.danger { border-color:#fecaca; color:var(--danger); background:#fff5f5; }
@@ -44,10 +45,17 @@
     .cat { font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .name { font-size:14px; font-weight:700; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
     .desc { font-size:12px; color:var(--muted); line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
-    .price { margin-top:auto; padding-top:6px; font-size:14px; font-weight:700; }
+    .price-row { margin-top:auto; padding-top:6px; display:flex; align-items:center; justify-content:space-between; gap:6px; }
+    .price { font-size:14px; font-weight:700; }
     .admin-actions { display:flex; gap:5px; flex-wrap:wrap; padding:8px 10px 10px; border-top:1px solid var(--border); background:#fafafa; }
     .grid.list-mode .admin-actions { flex-direction:column; justify-content:center; border-top:none; border-left:1px solid var(--border); padding:10px; }
     .empty { grid-column:1/-1; text-align:center; padding:40px 16px; color:var(--muted); font-size:14px; }
+    .order-bar { position:fixed; left:0; right:0; bottom:0; z-index:30; background:rgba(255,255,255,.98); backdrop-filter:blur(8px); border-top:1px solid var(--border); padding:10px 14px; display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    .order-summary { display:flex; flex-direction:column; gap:2px; min-width:140px; }
+    .order-summary strong { font-size:14px; }
+    .order-summary span { font-size:12px; color:var(--muted); }
+    .order-controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; flex:1; justify-content:flex-end; }
+    .order-note-input { border:1px solid #d4d4d8; border-radius:10px; padding:8px 10px; font-size:13px; min-width:160px; max-width:260px; flex:1; }
     .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:50; display:none; align-items:center; justify-content:center; padding:16px; }
     .modal-backdrop.open { display:flex; }
     .modal { background:#fff; border-radius:16px; width:100%; max-width:480px; max-height:90vh; overflow:auto; padding:18px; border:1px solid var(--border); }
@@ -60,7 +68,11 @@
     .cat-list { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
     .cat-row { display:flex; align-items:center; gap:6px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; background:#fafafa; }
     .cat-row-name { flex:1; font-size:14px; font-weight:600; }
-    .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#18181b; color:#fff; padding:10px 16px; border-radius:999px; font-size:13px; z-index:90; display:none; }
+    .preset-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:12px; }
+    .cart-list { display:flex; flex-direction:column; gap:8px; margin:10px 0; }
+    .cart-row { display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; }
+    .qty-box { display:inline-flex; align-items:center; gap:6px; }
+    .toast { position:fixed; bottom:78px; left:50%; transform:translateX(-50%); background:#18181b; color:#fff; padding:10px 16px; border-radius:999px; font-size:13px; z-index:90; display:none; }
     .toast.show { display:block; }
   </style>
 </head>
@@ -72,6 +84,8 @@
       <div class="notice" id="storeNotice"></div>
     </div>
     <div class="header-actions">
+      <span class="table-badge" id="tableBadge">테이블 미선택</span>
+      <button class="btn" id="changeTableBtn" type="button">테이블 변경</button>
       <button class="btn" id="layoutToggleBtn" type="button">리스트 보기</button>
       <button class="btn" id="refreshBtn" type="button">새로고침</button>
       <button class="btn primary" id="adminToggleBtn" type="button">관리자</button>
@@ -91,6 +105,48 @@
 
   <nav class="tabs" id="tabs"></nav>
   <main class="grid" id="grid"></main>
+
+  <div class="order-bar" id="orderBar">
+    <div class="order-summary">
+      <strong id="cartSummaryText">담은 메뉴 없음</strong>
+      <span id="orderStatusText">테이블을 확인 후 호출/주문하세요</span>
+    </div>
+    <div class="order-controls">
+      <input class="order-note-input" id="orderNoteInput" type="text" placeholder="요청사항 (예: 덜 맵게)" />
+      <button class="btn" id="openCartBtn" type="button">장바구니</button>
+      <button class="btn" id="callStaffBtn" type="button">직원호출</button>
+      <button class="btn primary" id="submitOrderBtn" type="button">주문하기</button>
+    </div>
+  </div>
+
+  <!-- 테이블 선택 모달 -->
+  <div class="modal-backdrop" id="tableModal">
+    <div class="modal">
+      <h2>테이블 선택</h2>
+      <div class="meta" style="margin-bottom:10px;">QR에 테이블이 없으면 여기서 선택해 주세요.</div>
+      <div class="preset-grid" id="tablePresetGrid"></div>
+      <div class="field">
+        <label for="tableCustomInput">직접 입력</label>
+        <input id="tableCustomInput" type="text" placeholder="예: 9, T03, 룸1" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="tableCancelBtn" type="button">닫기</button>
+        <button class="btn primary" id="tableConfirmBtn" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 장바구니 모달 -->
+  <div class="modal-backdrop" id="cartModal">
+    <div class="modal">
+      <h2>장바구니</h2>
+      <div class="cart-list" id="cartModalList"></div>
+      <div class="modal-footer">
+        <button class="btn danger" id="clearCartBtn" type="button">비우기</button>
+        <button class="btn primary" id="closeCartBtn" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
 
   <!-- PIN 입력 모달 -->
   <div class="modal-backdrop" id="pinModal">
@@ -222,6 +278,7 @@
     const STORAGE_BUCKET = "menu-images";
     const DEFAULT_ADMIN_PIN = "1234";
     const FALLBACK_CATEGORY = "미분류";
+    const TABLE_PRESETS = ["1", "2", "3", "4", "5", "6", "7", "8", "T01", "T02", "룸1", "룸2"];
 
     const FALLBACK_STORE = {
       store_name: "히카리",
@@ -243,21 +300,22 @@
     const isGuestParam = (params.get("view") || "").toLowerCase() === "guest";
     const initialListMode = (params.get("layout") || "").toLowerCase() === "list" || isGuestParam;
     const pinStorageKey = `emenu_admin_pin_${storeId}`;
+    const tableStorageKey = `emenu_table_no_${storeId}`;
 
-    function getAdminPin() {
+    function resolveInitialTableNo() {
+      const fromQuery = (params.get("table") || "").trim();
+      if (fromQuery) {
+        try { sessionStorage.setItem(tableStorageKey, fromQuery); } catch (_) {}
+        return fromQuery;
+      }
       try {
-        return localStorage.getItem(pinStorageKey) || DEFAULT_ADMIN_PIN;
+        return (sessionStorage.getItem(tableStorageKey) || "").trim();
       } catch (_) {
-        return DEFAULT_ADMIN_PIN;
+        return "";
       }
     }
 
-    function setAdminPin(nextPin) {
-      try {
-        localStorage.setItem(pinStorageKey, nextPin);
-      } catch (_) {}
-    }
-
+    let currentTableNo = resolveInitialTableNo();
     let isAdmin = false;
     let isListMode = initialListMode;
     let currentStore = { ...FALLBACK_STORE, id: storeId };
@@ -269,8 +327,30 @@
     let editingMenu = null;
     let catDraft = [];
     let catRenames = {};
+    const cart = new Map();
 
     const fmt = new Intl.NumberFormat("ko-KR");
+
+    function getAdminPin() {
+      try { return localStorage.getItem(pinStorageKey) || DEFAULT_ADMIN_PIN; } catch (_) { return DEFAULT_ADMIN_PIN; }
+    }
+    function setAdminPin(nextPin) {
+      try { localStorage.setItem(pinStorageKey, nextPin); } catch (_) {}
+    }
+
+    function setTableNo(nextTableNo) {
+      currentTableNo = String(nextTableNo || "").trim();
+      try {
+        if (currentTableNo) sessionStorage.setItem(tableStorageKey, currentTableNo);
+        else sessionStorage.removeItem(tableStorageKey);
+      } catch (_) {}
+      renderTableBadge();
+    }
+
+    function renderTableBadge() {
+      const badge = document.getElementById("tableBadge");
+      badge.textContent = currentTableNo ? `테이블 ${currentTableNo}` : "테이블 미선택";
+    }
 
     function applyLayoutMode() {
       const grid = document.getElementById("grid");
@@ -285,6 +365,10 @@
       el.classList.add("show");
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function setOrderStatus(msg) {
+      document.getElementById("orderStatusText").textContent = msg;
     }
 
     function escapeHtml(value) {
@@ -320,6 +404,171 @@
       return text ? JSON.parse(text) : null;
     }
 
+    // 테이블 선택 모달
+    const tableModal = document.getElementById("tableModal");
+    function openTableModal() {
+      const grid = document.getElementById("tablePresetGrid");
+      grid.innerHTML = TABLE_PRESETS.map(t => `
+        <button class="btn ${t === currentTableNo ? "primary" : ""}" type="button" data-preset="${escapeHtml(t)}">${escapeHtml(t)}</button>
+      `).join("");
+      grid.querySelectorAll("[data-preset]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setTableNo(btn.dataset.preset);
+          tableModal.classList.remove("open");
+          showToast(`테이블 ${currentTableNo} 선택됨`);
+        });
+      });
+      document.getElementById("tableCustomInput").value = currentTableNo;
+      tableModal.classList.add("open");
+    }
+    document.getElementById("changeTableBtn").addEventListener("click", openTableModal);
+    document.getElementById("tableCancelBtn").addEventListener("click", () => tableModal.classList.remove("open"));
+    document.getElementById("tableConfirmBtn").addEventListener("click", () => {
+      const val = document.getElementById("tableCustomInput").value.trim();
+      if (!val) return showToast("테이블 번호나 이름을 입력해 주세요.");
+      setTableNo(val);
+      tableModal.classList.remove("open");
+      showToast(`테이블 ${currentTableNo} 선택됨`);
+    });
+
+    // 장바구니 & 주문/호출 전송
+    function updateCartSummary() {
+      let totalQty = 0;
+      let totalPrice = 0;
+      cart.forEach(item => {
+        totalQty += item.qty;
+        totalPrice += item.price * item.qty;
+      });
+      const el = document.getElementById("cartSummaryText");
+      el.textContent = totalQty
+        ? `${totalQty}개 · ${fmt.format(totalPrice)}원`
+        : "담은 메뉴 없음";
+    }
+
+    window.addToCart = function(menuId) {
+      const item = allMenus.find(m => String(m.id) === String(menuId));
+      if (!item || item.is_sold_out) return;
+      const prev = cart.get(String(item.id));
+      cart.set(String(item.id), {
+        id: item.id,
+        name: item.name || "",
+        price: Number(item.price) || 0,
+        qty: (prev?.qty || 0) + 1
+      });
+      updateCartSummary();
+      showToast(`'${item.name}' 담김`);
+    };
+
+    const cartModal = document.getElementById("cartModal");
+    function renderCartModal() {
+      const list = document.getElementById("cartModalList");
+      if (!cart.size) {
+        list.innerHTML = `<div class="meta">장바구니가 비어 있습니다.</div>`;
+        return;
+      }
+      list.innerHTML = Array.from(cart.values()).map(item => `
+        <div class="cart-row">
+          <div>
+            <div><strong>${escapeHtml(item.name)}</strong></div>
+            <div class="meta">${fmt.format(item.price * item.qty)}원</div>
+          </div>
+          <div class="qty-box">
+            <button class="btn small" type="button" data-dec="${escapeHtml(String(item.id))}">-</button>
+            <span>${item.qty}</span>
+            <button class="btn small" type="button" data-inc="${escapeHtml(String(item.id))}">+</button>
+          </div>
+        </div>
+      `).join("");
+      list.querySelectorAll("[data-dec]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.dec;
+          const cur = cart.get(key);
+          if (!cur) return;
+          if (cur.qty <= 1) cart.delete(key);
+          else cart.set(key, { ...cur, qty: cur.qty - 1 });
+          updateCartSummary();
+          renderCartModal();
+        });
+      });
+      list.querySelectorAll("[data-inc]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.inc;
+          const cur = cart.get(key);
+          if (!cur) return;
+          cart.set(key, { ...cur, qty: cur.qty + 1 });
+          updateCartSummary();
+          renderCartModal();
+        });
+      });
+    }
+    document.getElementById("openCartBtn").addEventListener("click", () => {
+      renderCartModal();
+      cartModal.classList.add("open");
+    });
+    document.getElementById("closeCartBtn").addEventListener("click", () => cartModal.classList.remove("open"));
+    document.getElementById("clearCartBtn").addEventListener("click", () => {
+      cart.clear();
+      updateCartSummary();
+      renderCartModal();
+    });
+
+    async function sendStaffCall(reason = "직원호출") {
+      if (!currentTableNo) {
+        openTableModal();
+        throw new Error("먼저 테이블을 선택해 주세요.");
+      }
+      const payload = {
+        store_id: storeId,
+        table_no: currentTableNo,
+        reason,
+        status: "pending"
+      };
+      await fetchJson(`${SUPABASE_URL}/rest/v1/call_events`, {
+        method: "POST",
+        headers: writeHeaders("return=minimal"),
+        body: JSON.stringify(payload)
+      });
+      setOrderStatus(`직원호출 전송 완료 (${currentTableNo})`);
+      showToast(`직원호출 완료 (${currentTableNo})`);
+    }
+
+    async function submitOrder() {
+      if (!currentTableNo) {
+        openTableModal();
+        throw new Error("먼저 테이블을 선택해 주세요.");
+      }
+      const items = Array.from(cart.values());
+      if (!items.length) throw new Error("담은 메뉴가 없습니다.");
+      const totalPrice = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const note = document.getElementById("orderNoteInput").value.trim();
+      const payload = {
+        store_id: storeId,
+        table_no: currentTableNo,
+        status: "pending",
+        total_price: totalPrice,
+        note,
+        items
+      };
+      await fetchJson(`${SUPABASE_URL}/rest/v1/orders`, {
+        method: "POST",
+        headers: writeHeaders("return=minimal"),
+        body: JSON.stringify(payload)
+      });
+      cart.clear();
+      document.getElementById("orderNoteInput").value = "";
+      updateCartSummary();
+      setOrderStatus(`주문 전송 완료 (${currentTableNo}, ${fmt.format(totalPrice)}원)`);
+      showToast("주문이 전송되었습니다.");
+    }
+
+    document.getElementById("callStaffBtn").addEventListener("click", async () => {
+      try { await sendStaffCall("직원호출"); } catch (e) { showToast(e.message); }
+    });
+    document.getElementById("submitOrderBtn").addEventListener("click", async () => {
+      try { await submitOrder(); } catch (e) { showToast(e.message); }
+    });
+
+    // 기존 스토어/메뉴 로직
     function applyStoreHeader(store, suffix = "") {
       currentStore = { ...FALLBACK_STORE, ...store, id: storeId };
       const title = `${currentStore.store_name || "매장"} 메뉴판`;
@@ -344,7 +593,6 @@
     function applyMenus(order, menus, hasDbCategories) {
       const cleanOrder = sanitizeCategories(order);
       const rawMenus = Array.isArray(menus) ? menus : [];
-
       const menuCats = [...new Set(rawMenus.map(m => String(m.category ?? "").trim()).filter(c => c && c !== "전체"))];
       orderedCategories = hasDbCategories
         ? cleanOrder
@@ -357,18 +605,15 @@
         const rankA = rank.has(catA) ? rank.get(catA) : Number.MAX_SAFE_INTEGER;
         const rankB = rank.has(catB) ? rank.get(catB) : Number.MAX_SAFE_INTEGER;
         if (rankA !== rankB) return rankA - rankB;
-
         const orderA = Number(a.sort_order ?? 0);
         const orderB = Number(b.sort_order ?? 0);
         if (orderA !== orderB) return orderA - orderB;
-
         return String(a.name ?? "").localeCompare(String(b.name ?? ""), "ko");
       });
 
       if (!orderedCategories.includes(selectedCategory)) {
         selectedCategory = orderedCategories[0] || "";
       }
-
       renderTabs(orderedCategories);
       renderMenus();
     }
@@ -384,20 +629,14 @@
           fetchJson(`${SUPABASE_URL}/rest/v1/category_settings?id=eq.${encodedStore}&select=*`, { headers: readHeaders() }).catch(() => []),
           fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodedStore}${menuActiveFilter}&order=sort_order.asc,name.asc`, { headers: readHeaders() })
         ]);
-
         const store = stores?.[0] || FALLBACK_STORE;
         applyStoreHeader(store, showUpdatedBadge ? `${nowLabel} 갱신됨` : "");
-
         const catRow = catsByStore?.[0] || catsById?.[0];
         const hasDbCategories = Array.isArray(catRow?.categories);
         const order = hasDbCategories ? catRow.categories : (storeId === "default" ? FALLBACK_CATEGORIES : []);
-        const rows = Array.isArray(menus) ? menus : [];
-        applyMenus(order, rows, hasDbCategories);
+        applyMenus(order, Array.isArray(menus) ? menus : [], hasDbCategories);
       } catch (err) {
-        applyStoreHeader({
-          ...FALLBACK_STORE,
-          hours: `임시 메뉴판 표시 중 (${err.message})`
-        });
+        applyStoreHeader({ ...FALLBACK_STORE, hours: `임시 메뉴판 표시 중 (${err.message})` });
         applyMenus(FALLBACK_CATEGORIES, FALLBACK_MENUS, false);
       }
     }
@@ -408,9 +647,7 @@
       isLoadingData = true;
       btn.disabled = true;
       btn.textContent = "갱신 중...";
-      try {
-        await loadData(showUpdatedBadge);
-      } finally {
+      try { await loadData(showUpdatedBadge); } finally {
         isLoadingData = false;
         btn.disabled = false;
         btn.textContent = "새로고침";
@@ -464,7 +701,10 @@
               <div class="cat">${category}</div>
               <div class="name">${name}</div>
               ${desc ? `<div class="desc">${desc}</div>` : ""}
-              <div class="price">${fmt.format(Number(item.price) || 0)}원</div>
+              <div class="price-row">
+                <div class="price">${fmt.format(Number(item.price) || 0)}원</div>
+                <button class="btn small" type="button" ${item.is_sold_out ? "disabled" : ""} onclick="addToCart('${id}')">담기</button>
+              </div>
             </div>
             ${isAdmin ? `
               <div class="admin-actions">
@@ -486,30 +726,17 @@
       loadDataSafe(true);
     }
 
-    // PIN 입력
     const pinModal = document.getElementById("pinModal");
     document.getElementById("adminToggleBtn").addEventListener("click", () => {
-      if (isAdmin) {
-        setAdminState(false);
-        showToast("손님 모드로 전환됨");
-      } else {
-        document.getElementById("pinInput").value = "";
-        pinModal.classList.add("open");
-        document.getElementById("pinInput").focus();
-      }
+      if (isAdmin) { setAdminState(false); showToast("손님 모드로 전환됨"); }
+      else { document.getElementById("pinInput").value = ""; pinModal.classList.add("open"); document.getElementById("pinInput").focus(); }
     });
     document.getElementById("pinCancelBtn").addEventListener("click", () => pinModal.classList.remove("open"));
     document.getElementById("pinConfirmBtn").addEventListener("click", () => {
-      if (document.getElementById("pinInput").value === getAdminPin()) {
-        pinModal.classList.remove("open");
-        setAdminState(true);
-        showToast("관리자 모드 활성화");
-      } else {
-        showToast("PIN이 일치하지 않습니다.");
-      }
+      if (document.getElementById("pinInput").value === getAdminPin()) { pinModal.classList.remove("open"); setAdminState(true); showToast("관리자 모드 활성화"); }
+      else showToast("PIN이 일치하지 않습니다.");
     });
 
-    // PIN 변경
     const pinChangeModal = document.getElementById("pinChangeModal");
     document.getElementById("openPinChangeBtn").addEventListener("click", () => {
       if (!isAdmin) return;
@@ -517,7 +744,6 @@
       document.getElementById("newPinInput").value = "";
       document.getElementById("confirmPinInput").value = "";
       pinChangeModal.classList.add("open");
-      document.getElementById("currentPinInput").focus();
     });
     document.getElementById("pinChangeCancelBtn").addEventListener("click", () => pinChangeModal.classList.remove("open"));
     document.getElementById("pinChangeSaveBtn").addEventListener("click", () => {
@@ -533,7 +759,6 @@
       showToast("관리자 PIN이 변경되었습니다.");
     });
 
-    // 메뉴 CRUD
     const menuModal = document.getElementById("menuModal");
     function populateCategorySelect(selected) {
       const sel = document.getElementById("menuCategory");
@@ -541,7 +766,6 @@
       sel.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
       sel.value = cats.includes(selected) ? selected : cats[0];
     }
-
     window.openMenuModal = function(menuId = null) {
       if (!isAdmin) return;
       editingMenu = menuId ? allMenus.find(m => String(m.id) === String(menuId)) || null : null;
@@ -555,7 +779,6 @@
       document.getElementById("menuPhotoStatus").textContent = editingMenu?.image_url ? "기존 사진 등록됨" : "선택된 사진 없음";
       menuModal.classList.add("open");
     };
-
     document.getElementById("addMenuBtn").addEventListener("click", () => openMenuModal(null));
     document.getElementById("menuCancelBtn").addEventListener("click", () => menuModal.classList.remove("open"));
 
@@ -563,18 +786,10 @@
       const path = `${encodeURIComponent(storeId)}/${encodeURIComponent(menuId)}.jpg`;
       const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${path}`, {
         method: "PUT",
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          "Content-Type": file.type || "image/jpeg",
-          "x-upsert": "true"
-        },
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": file.type || "image/jpeg", "x-upsert": "true" },
         body: file
       });
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        throw new Error(`사진 업로드 실패: HTTP ${res.status} ${text.slice(0, 100)}`);
-      }
+      if (!res.ok) throw new Error(`사진 업로드 실패: HTTP ${res.status}`);
       return `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${path}?v=${Date.now()}`;
     }
 
@@ -582,42 +797,28 @@
       if (!isAdmin) return;
       const name = document.getElementById("menuName").value.trim();
       if (!name) return showToast("메뉴명을 입력해 주세요.");
-
       const id = editingMenu?.id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
       const file = document.getElementById("menuPhotoFile").files?.[0];
-
       try {
         let imageUrl = editingMenu?.image_url || "";
-        if (file) {
-          document.getElementById("menuPhotoStatus").textContent = "업로드 중...";
-          imageUrl = await uploadMenuPhoto(id, file);
-        }
-
+        if (file) { document.getElementById("menuPhotoStatus").textContent = "업로드 중..."; imageUrl = await uploadMenuPhoto(id, file); }
         const payload = {
-          id,
-          store_id: storeId,
+          id, store_id: storeId,
           category: document.getElementById("menuCategory").value.trim() || FALLBACK_CATEGORY,
-          name,
-          price: Number(document.getElementById("menuPrice").value) || 0,
+          name, price: Number(document.getElementById("menuPrice").value) || 0,
           sort_order: Number(document.getElementById("menuSortOrder").value) || 100,
           description: document.getElementById("menuDesc").value.trim(),
           image_url: imageUrl,
           is_sold_out: editingMenu?.is_sold_out ?? false,
           is_active: editingMenu?.is_active ?? true
         };
-
         await fetchJson(`${SUPABASE_URL}/rest/v1/menus?on_conflict=id`, {
-          method: "POST",
-          headers: writeHeaders("resolution=merge-duplicates,return=representation"),
-          body: JSON.stringify(payload)
+          method: "POST", headers: writeHeaders("resolution=merge-duplicates,return=representation"), body: JSON.stringify(payload)
         });
-
         menuModal.classList.remove("open");
         showToast("메뉴 저장 완료");
         await loadDataSafe(true);
-      } catch (err) {
-        showToast(err.message);
-      }
+      } catch (err) { showToast(err.message); }
     });
 
     window.toggleSoldOut = async function(menuId) {
@@ -626,15 +827,11 @@
       if (!item) return;
       try {
         await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(item.id)}`, {
-          method: "PATCH",
-          headers: writeHeaders(),
-          body: JSON.stringify({ is_sold_out: !item.is_sold_out })
+          method: "PATCH", headers: writeHeaders(), body: JSON.stringify({ is_sold_out: !item.is_sold_out })
         });
         showToast(!item.is_sold_out ? "품절 처리됨" : "품절 해제됨");
         await loadDataSafe(true);
-      } catch (err) {
-        showToast(err.message);
-      }
+      } catch (err) { showToast(err.message); }
     };
 
     window.toggleActive = async function(menuId) {
@@ -644,15 +841,11 @@
       const nextActive = item.is_active === false;
       try {
         await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(item.id)}`, {
-          method: "PATCH",
-          headers: writeHeaders(),
-          body: JSON.stringify({ is_active: nextActive })
+          method: "PATCH", headers: writeHeaders(), body: JSON.stringify({ is_active: nextActive })
         });
         showToast(nextActive ? "노출로 변경됨" : "숨김 처리됨");
         await loadDataSafe(true);
-      } catch (err) {
-        showToast(err.message);
-      }
+      } catch (err) { showToast(err.message); }
     };
 
     window.deleteMenuById = async function(menuId) {
@@ -661,24 +854,17 @@
       if (!item || !confirm(`'${item.name}' 메뉴를 삭제할까요?`)) return;
       try {
         await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(item.id)}`, {
-          method: "DELETE",
-          headers: writeHeaders("return=minimal")
+          method: "DELETE", headers: writeHeaders("return=minimal")
         });
         showToast("메뉴 삭제 완료");
         await loadDataSafe(true);
-      } catch (err) {
-        showToast(err.message);
-      }
+      } catch (err) { showToast(err.message); }
     };
 
-    // 분류 관리
     const catModal = document.getElementById("catModal");
     function renderCatDraft() {
       const list = document.getElementById("catDraftList");
-      if (!catDraft.length) {
-        list.innerHTML = `<div class="meta">분류가 없습니다. 위에서 추가해 주세요.</div>`;
-        return;
-      }
+      if (!catDraft.length) { list.innerHTML = `<div class="meta">분류가 없습니다. 위에서 추가해 주세요.</div>`; return; }
       list.innerHTML = catDraft.map((cat, idx) => `
         <div class="cat-row">
           <span class="cat-row-name">${idx + 1}. ${escapeHtml(cat)}</span>
@@ -689,7 +875,6 @@
         </div>
       `).join("");
     }
-
     window.renameDraftCat = function(idx) {
       const oldName = catDraft[idx];
       const next = prompt("새 분류명", oldName);
@@ -704,7 +889,6 @@
       else catRenames[rootOld] = clean;
       renderCatDraft();
     };
-
     window.moveDraftCat = function(idx, delta) {
       const target = idx + delta;
       if (target < 0 || target >= catDraft.length) return;
@@ -712,74 +896,50 @@
       catDraft.splice(target, 0, item);
       renderCatDraft();
     };
-
-    window.deleteDraftCat = function(idx) {
-      catDraft.splice(idx, 1);
-      renderCatDraft();
-    };
-
+    window.deleteDraftCat = function(idx) { catDraft.splice(idx, 1); renderCatDraft(); };
     document.getElementById("openCatModalBtn").addEventListener("click", () => {
       if (!isAdmin) return;
-      catDraft = [...orderedCategories];
-      catRenames = {};
+      catDraft = [...orderedCategories]; catRenames = {};
       document.getElementById("newCatInput").value = "";
-      renderCatDraft();
-      catModal.classList.add("open");
+      renderCatDraft(); catModal.classList.add("open");
     });
     document.getElementById("catCancelBtn").addEventListener("click", () => catModal.classList.remove("open"));
     document.getElementById("addCatBtn").addEventListener("click", () => {
       const val = document.getElementById("newCatInput").value.trim();
       if (!val || val === "전체") return showToast("분류명을 입력해 주세요.");
       if (catDraft.includes(val)) return showToast("이미 있는 분류입니다.");
-      catDraft.push(val);
-      document.getElementById("newCatInput").value = "";
-      renderCatDraft();
+      catDraft.push(val); document.getElementById("newCatInput").value = ""; renderCatDraft();
     });
-
     document.getElementById("catSaveBtn").addEventListener("click", async () => {
       if (!isAdmin) return;
       try {
         for (const [oldName, newName] of Object.entries(catRenames)) {
           await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&category=eq.${encodeURIComponent(oldName)}`, {
-            method: "PATCH",
-            headers: writeHeaders(),
-            body: JSON.stringify({ category: newName })
+            method: "PATCH", headers: writeHeaders(), body: JSON.stringify({ category: newName })
           });
         }
-
         const prevSet = new Set([...orderedCategories, ...allMenus.map(m => m.category).filter(Boolean)]);
         const nextSet = new Set(catDraft);
         const renamedOlds = new Set(Object.keys(catRenames));
         const removed = [...prevSet].filter(c => !nextSet.has(c) && !renamedOlds.has(c));
-
         let finalOrder = [...catDraft];
         if (removed.length) {
           const fallback = finalOrder[0] || FALLBACK_CATEGORY;
           for (const rem of removed) {
             await fetchJson(`${SUPABASE_URL}/rest/v1/menus?store_id=eq.${encodeURIComponent(storeId)}&category=eq.${encodeURIComponent(rem)}`, {
-              method: "PATCH",
-              headers: writeHeaders(),
-              body: JSON.stringify({ category: fallback })
+              method: "PATCH", headers: writeHeaders(), body: JSON.stringify({ category: fallback })
             });
           }
           if (!finalOrder.length) finalOrder = [fallback];
         }
-
         await fetchJson(`${SUPABASE_URL}/rest/v1/category_settings?on_conflict=id`, {
-          method: "POST",
-          headers: writeHeaders("resolution=merge-duplicates,return=representation"),
+          method: "POST", headers: writeHeaders("resolution=merge-duplicates,return=representation"),
           body: JSON.stringify({ id: storeId, store_id: storeId, categories: finalOrder })
         });
-
-        catModal.classList.remove("open");
-        showToast("분류 반영 완료");
-        await loadDataSafe(true);
-      } catch (err) {
-        showToast(err.message);
-      }
+        catModal.classList.remove("open"); showToast("분류 반영 완료"); await loadDataSafe(true);
+      } catch (err) { showToast(err.message); }
     });
 
-    // 점포 정보 수정
     const storeModal = document.getElementById("storeModal");
     document.getElementById("openStoreModalBtn").addEventListener("click", () => {
       if (!isAdmin) return;
@@ -804,35 +964,21 @@
       };
       try {
         await fetchJson(`${SUPABASE_URL}/rest/v1/store_settings?on_conflict=id`, {
-          method: "POST",
-          headers: writeHeaders("resolution=merge-duplicates,return=representation"),
-          body: JSON.stringify(payload)
+          method: "POST", headers: writeHeaders("resolution=merge-duplicates,return=representation"), body: JSON.stringify(payload)
         });
-        storeModal.classList.remove("open");
-        showToast("점포 정보 저장 완료");
-        await loadDataSafe(true);
-      } catch (err) {
-        showToast(err.message);
-      }
+        storeModal.classList.remove("open"); showToast("점포 정보 저장 완료"); await loadDataSafe(true);
+      } catch (err) { showToast(err.message); }
     });
 
-    document.getElementById("layoutToggleBtn").addEventListener("click", () => {
-      isListMode = !isListMode;
-      renderMenus();
-    });
+    document.getElementById("layoutToggleBtn").addEventListener("click", () => { isListMode = !isListMode; renderMenus(); });
+    document.getElementById("refreshBtn").addEventListener("click", () => loadDataSafe(true));
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadDataSafe(true); });
 
-    document.getElementById("refreshBtn").addEventListener("click", () => {
-      loadDataSafe(true);
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        loadDataSafe(true);
-      }
-    });
-
+    renderTableBadge();
+    updateCartSummary();
     applyLayoutMode();
     loadDataSafe(false);
+    if (!currentTableNo) openTableModal();
   </script>
 </body>
 </html>
